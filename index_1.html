@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Фокус-трекер</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12151a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Фокус">
+<style>
+  :root{
+    --bg-page:#12151a;
+    --surface:#1b1f26;
+    --surface-alt:#222731;
+    --border:#2a2f39;
+    --border-soft:#20242d;
+    --text-primary:#eceef1;
+    --text-secondary:#9aa3af;
+    --text-muted:#5f6773;
+    --accent:#4c8dff;
+    --accent-dim:#1f3352;
+    --success:#3ecf8e;
+    --success-dim:#173b2c;
+    --warning:#f5a623;
+    --warning-dim:#3a2a0d;
+    --gold:#f0c14b;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg-page);
+    color:var(--text-primary);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif;
+    padding:28px 16px 60px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+  .mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;}
+  .eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:0 0 4px;}
+  header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;flex-wrap:wrap;gap:14px;}
+  header h1{font-size:20px;font-weight:600;margin:0;}
+  #dateLabel{font-size:13px;color:var(--text-secondary);margin-top:2px;}
+
+  .level-block{text-align:right;min-width:150px;}
+  .level-top{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+  .level-badge{background:var(--accent-dim);color:var(--accent);font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;}
+  .level-xp{font-size:11px;color:var(--text-muted);}
+  .xp-bar{width:150px;height:5px;background:var(--surface-alt);border-radius:3px;margin-top:6px;overflow:hidden;}
+  .xp-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .4s;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+  .card-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+
+  .link-btn{background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;text-transform:none;letter-spacing:0;padding:0;font-weight:600;font-family:inherit;}
+
+  .rings-row{display:flex;gap:22px;align-items:center;justify-content:space-around;flex-wrap:wrap;}
+  .ring-item{display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .ring-item .ring-num{font-size:13px;color:var(--text-secondary);}
+  .ring-item .ring-lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;}
+  .ring-svg circle{fill:none;stroke-linecap:round;}
+  .ring-svg .track{stroke:var(--surface-alt);}
+  .ring-svg .fill{transition:stroke-dashoffset .5s ease;}
+
+  .streak-row{display:flex;justify-content:space-around;margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap;gap:8px;}
+  .streak-item{text-align:center;}
+  .streak-item .num{font-size:22px;font-weight:700;}
+  .streak-item .num.fire{color:var(--warning);}
+  .streak-item .num.gold{color:var(--gold);}
+  .streak-item .num.ice{color:#7ecbf0;}
+  .streak-item .lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;}
+
+  .badges-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .badge{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;opacity:.3;}
+  .badge.unlocked{opacity:1;}
+  .badge-icon{width:36px;height:36px;border-radius:50%;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;border:1px solid var(--border);}
+  .badge.unlocked .badge-icon{background:var(--warning-dim);border-color:var(--warning);color:var(--warning);}
+  .badge-lbl{font-size:9px;color:var(--text-muted);text-align:center;line-height:1.2;}
+
+  .heatmap-scroll{overflow-x:auto;padding-bottom:4px;}
+  .heatmap{display:flex;gap:3px;}
+  .heat-weekdays{display:flex;flex-direction:column;gap:3px;margin-right:4px;justify-content:space-between;}
+  .heat-weekdays span{font-size:9px;color:var(--text-muted);height:12px;line-height:12px;}
+  .heat-col{display:flex;flex-direction:column;gap:3px;}
+  .heat-cell{width:12px;height:12px;border-radius:3px;background:var(--surface-alt);}
+  .heat-cell[data-tier="1"]{background:#123524;}
+  .heat-cell[data-tier="2"]{background:#1c5c3d;}
+  .heat-cell[data-tier="3"]{background:#2d9463;}
+  .heat-cell[data-tier="4"]{background:#3ecf8e;}
+  .heat-cell[data-tier="5"]{background:#7ce8b3;}
+  .heat-cell.is-frozen{background:#1e3a4d;box-shadow:inset 0 0 0 1px #4c8dff;}
+  .heat-legend{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:10px;color:var(--text-muted);}
+  .heat-legend .heat-cell{width:10px;height:10px;}
+
+  .weekly-row{display:flex;justify-content:space-around;text-align:center;flex-wrap:wrap;gap:10px;}
+  .weekly-row .num{font-size:20px;font-weight:700;}
+  .weekly-row .num.up{color:var(--success);}
+  .weekly-row .num.down{color:var(--warning);}
+  .weekly-row .lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+  .weekly-trend{font-size:13px;color:var(--text-secondary);text-align:center;padding-top:12px;margin-top:12px;border-top:1px solid var(--border-soft);}
+
+  .tasks textarea, .tasks input{width:100%;}
+  .task-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .task-row:last-child{margin-bottom:0;}
+  .task-num{width:20px;height:20px;border-radius:5px;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-muted);flex-shrink:0;}
+  .task-row input[type=text]{flex:1;background:var(--surface-alt);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;padding:8px 10px;font-size:14px;min-width:0;}
+  .task-row input[type=text]::placeholder{color:var(--text-muted);}
+  .task-row input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--success);}
+
+  .block{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-soft);transition:background .3s;}
+  .block:last-child{border-bottom:none;}
+  .block.active{background:var(--accent-dim);margin:0 -18px;padding:10px 18px;border-radius:6px;border-bottom:none;}
+  .block.pulse{background:var(--success-dim);}
+  .block input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--success);}
+  .block .time{width:80px;flex-shrink:0;font-size:12px;color:var(--text-secondary);}
+  .block .label{flex:1;font-size:14px;min-width:0;}
+  .block.checked .label{color:var(--text-muted);text-decoration:line-through;}
+  .block .kind{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:4px;flex-shrink:0;}
+  .kind.focus{background:var(--accent-dim);color:var(--accent);}
+  .kind.rest{background:var(--surface-alt);color:var(--text-muted);}
+
+  .field{background:var(--surface-alt);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;}
+  .field::placeholder{color:var(--text-muted);}
+  .schedule-edit-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+  .schedule-edit-row input[type=time]{width:92px;}
+  .schedule-edit-row input[type=text]{flex:1;min-width:130px;}
+  .schedule-edit-row .dash{color:var(--text-muted);}
+  .schedule-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+  .schedule-tip{margin-top:10px;}
+
+  .timer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .timer-display{font-size:32px;font-weight:700;}
+  .timer-btns{display:flex;gap:8px;}
+  .btn{background:var(--surface-alt);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-weight:600;font-family:inherit;}
+  .btn:active{transform:scale(.98);}
+  .btn.primary{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+  .btn.small{padding:4px 8px;font-size:12px;}
+
+  .distract-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .distract-count{font-size:26px;font-weight:700;color:var(--warning);}
+  .tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .tag-btn{background:var(--warning-dim);color:var(--warning);border:1px solid var(--warning);border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:5px;font-family:inherit;}
+  .tag-btn:active{transform:scale(.97);}
+  .distract-tally{margin-top:8px;font-size:12px;color:var(--text-muted);}
+  .distract-log{margin-top:10px;font-size:12px;color:var(--text-muted);}
+  .distract-log span{display:inline-block;background:var(--surface-alt);border-radius:4px;padding:2px 6px;margin:2px 4px 0 0;}
+
+  .notes textarea{width:100%;min-height:60px;background:var(--surface-alt);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;padding:10px;font-size:13px;resize:vertical;font-family:inherit;}
+
+  .celebrate-banner{display:none;background:var(--success-dim);color:var(--success);border:1px solid var(--success);border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;margin-bottom:14px;text-align:center;}
+  .celebrate-banner.show{display:block;}
+
+  .sync-status{font-size:10px;font-weight:600;text-transform:none;letter-spacing:0;padding:3px 9px;border-radius:10px;background:var(--surface-alt);color:var(--text-muted);}
+  .sync-status.ok{background:var(--success-dim);color:var(--success);}
+  .sync-status.warn{background:var(--warning-dim);color:var(--warning);}
+  .cloud-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .cloud-row .field{flex:1;min-width:150px;}
+  .cloud-signed{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .cloud-email{font-size:13px;color:var(--text-secondary);}
+
+  .footer-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;flex-wrap:wrap;gap:8px;}
+  .reset-link{font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit;}
+  .tip{font-size:12px;color:var(--text-muted);line-height:1.5;}
+  .io-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .io-row button{font-size:11px;padding:5px 10px;}
+
+  /* ---- header actions / focus mode / level title ---- */
+  .header-actions{display:flex;gap:6px;margin-bottom:14px;justify-content:flex-end;flex-wrap:wrap;}
+  .mode-btn{background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:600;font-family:inherit;}
+  .mode-btn.on{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+  .level-title{font-size:10px;color:var(--text-muted);text-align:right;margin-top:2px;}
+  body.focus-mode .focus-mode-hide{display:none !important;}
+  body.focus-mode .card{margin-bottom:10px;}
+
+  /* ---- MIT star ---- */
+  .mit-star{background:none;border:none;cursor:pointer;font-size:17px;line-height:1;padding:0 2px;flex-shrink:0;color:var(--text-muted);opacity:.5;}
+  .mit-star.on{opacity:1;color:var(--gold);}
+  .task-row.is-mit input[type=text]{border-color:var(--gold);background:#2a2312;}
+  .mit-line{font-size:12px;color:var(--gold);margin:-4px 0 12px;display:none;align-items:center;gap:6px;}
+  .mit-line.show{display:flex;}
+  .mit-line.done{color:var(--success);}
+
+  /* ---- badges: special/flag style ---- */
+  .badges-group-lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 8px;}
+  .badge.flag.unlocked .badge-icon{background:var(--success-dim);border-color:var(--success);color:var(--success);}
+
+  /* ---- focus session: presets + plant ---- */
+  .preset-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  .preset-btn{background:var(--surface-alt);border:1px solid var(--border);color:var(--text-secondary);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;}
+  .preset-btn.active{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+  .session-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .plant-box{position:relative;width:56px;height:56px;flex-shrink:0;}
+  .plant-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform .5s ease, filter .5s ease;transform:scale(.7);filter:grayscale(.6) saturate(.6);}
+  .plant-emoji.grown{transform:scale(1);filter:none;}
+  .plant-emoji.wilt{transform:scale(.85) rotate(-8deg);filter:grayscale(.9) saturate(.4);}
+  .timer-display{font-size:30px;font-weight:700;}
+  .sound-toggle{margin-left:auto;}
+
+  /* ---- toast (micro-coaching) ---- */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(12px);background:var(--surface-alt);border:1px solid var(--border);color:var(--text-primary);font-size:12.5px;padding:10px 16px;border-radius:10px;max-width:88vw;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s, transform .25s;z-index:50;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---- distraction delete ---- */
+  .distract-log span{position:relative;display:inline-flex;align-items:center;gap:5px;}
+  .distract-log .del-btn{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;padding:0;line-height:1;}
+  .distract-log .del-btn:hover{color:var(--warning);}
+  .next-up{font-size:12px;color:var(--text-muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);}
+
+  /* ---- month stats ---- */
+  .month-row{display:flex;justify-content:space-around;text-align:center;flex-wrap:wrap;gap:10px;}
+  .insight-tip{font-size:12px;color:var(--text-secondary);text-align:center;padding-top:12px;margin-top:12px;border-top:1px solid var(--border-soft);}
+
+  /* ---- share card ---- */
+  .share-row{display:flex;gap:8px;flex-wrap:wrap;}
+
+  /* ---- matrix (Ейзенхауер: терміново/важливо) ---- */
+  .matrix-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .matrix-quad{background:var(--surface-alt);border:1px solid var(--border);border-top:3px solid var(--border);border-radius:8px;padding:10px;min-width:0;}
+  .matrix-quad.q-do{border-top-color:var(--warning);}
+  .matrix-quad.q-plan{border-top-color:var(--accent);}
+  .matrix-quad.q-delegate{border-top-color:var(--gold);}
+  .matrix-quad.q-drop{border-top-color:var(--text-muted);}
+  .matrix-quad-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:8px;}
+  .matrix-quad-title{font-size:11.5px;font-weight:700;margin:0;line-height:1.3;}
+  .matrix-quad-sub{font-size:10px;color:var(--text-muted);margin:1px 0 0;text-transform:uppercase;letter-spacing:.04em;}
+  .matrix-count{font-size:11px;font-weight:700;color:var(--text-muted);background:var(--surface);border-radius:8px;padding:1px 7px;flex-shrink:0;}
+  .matrix-list{display:flex;flex-direction:column;gap:5px;margin-bottom:8px;}
+  .matrix-item{display:flex;align-items:flex-start;gap:6px;}
+  .matrix-item input[type=checkbox]{width:15px;height:15px;flex-shrink:0;accent-color:var(--success);margin-top:2px;}
+  .matrix-text{flex:1;font-size:12.5px;line-height:1.35;word-break:break-word;min-width:0;}
+  .matrix-item.done .matrix-text{color:var(--text-muted);text-decoration:line-through;}
+  .matrix-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:13px;padding:0 2px;line-height:1;flex-shrink:0;}
+  .matrix-del:hover{color:var(--warning);}
+  .matrix-empty{font-size:11.5px;color:var(--text-muted);font-style:italic;margin:0 0 8px;}
+  .matrix-input{width:100%;font-size:12.5px;padding:6px 8px;}
+  .matrix-clear{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:10px;padding:0;margin-top:6px;text-decoration:underline;font-family:inherit;}
+  @media (max-width:480px){
+    .matrix-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="celebrate-banner" id="celebrateBanner"></div>
+
+  <div class="header-actions">
+    <button class="mode-btn" id="focusModeBtn" type="button">🎯 фокус-режим</button>
+    <button class="mode-btn" id="soundToggleBtn" type="button">🔊 звук</button>
+  </div>
+
+  <header>
+    <div>
+      <p class="eyebrow">Фокус-трекер</p>
+      <h1>Робочий день</h1>
+      <div id="dateLabel"></div>
+    </div>
+    <div class="level-block">
+      <div class="level-top">
+        <span class="level-xp mono" id="xpLabel">0 XP</span>
+        <span class="level-badge mono" id="levelBadge">LVL 1</span>
+      </div>
+      <div class="xp-bar"><div class="xp-fill" id="xpFill" style="width:0%"></div></div>
+      <div class="level-title" id="levelTitle"></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <p class="card-title">Прогрес сьогодні</p>
+    <div class="mit-line" id="mitLine"></div>
+    <div class="rings-row" id="ringsRow"></div>
+    <div class="streak-row">
+      <div class="streak-item"><div class="num fire mono" id="streakNum">0</div><div class="lbl">поточний стрік</div></div>
+      <div class="streak-item"><div class="num gold mono" id="bestStreakNum">0</div><div class="lbl">рекорд</div></div>
+      <div class="streak-item"><div class="num mono" id="totalDaysNum">0</div><div class="lbl">всього днів</div></div>
+      <div class="streak-item"><div class="num ice mono" id="freezeNum">1</div><div class="lbl">заморозки ❄️</div></div>
+    </div>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Досягнення</p>
+    <div class="badges-row" id="badgesRow"></div>
+    <p class="badges-group-lbl">Особливі</p>
+    <div class="badges-row" id="flagBadgesRow"></div>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Активність за півроку</p>
+    <div class="heatmap-scroll">
+      <div class="heatmap" id="heatmap"></div>
+    </div>
+    <div class="heat-legend">
+      <span>менше</span>
+      <div class="heat-cell"></div>
+      <div class="heat-cell" data-tier="1"></div>
+      <div class="heat-cell" data-tier="2"></div>
+      <div class="heat-cell" data-tier="3"></div>
+      <div class="heat-cell" data-tier="4"></div>
+      <div class="heat-cell" data-tier="5"></div>
+      <span>більше</span>
+      <span style="margin-left:8px;">· синя рамка = день захищено заморозкою</span>
+    </div>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Огляд тижня</p>
+    <div class="weekly-row" id="weeklyRow"></div>
+    <div class="weekly-trend" id="weeklyTrend"></div>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Цей місяць</p>
+    <div class="month-row" id="monthRow"></div>
+    <div class="insight-tip" id="insightTip"></div>
+  </div>
+
+  <div class="card">
+    <p class="card-title">Фокус-сесія (правило 5 хвилин)</p>
+    <div class="preset-row" id="presetRow"></div>
+    <div class="session-row">
+      <div class="plant-box"><div class="plant-emoji" id="plantEmoji">🌱</div></div>
+      <div class="timer-row" style="flex:1;">
+        <div class="timer-display mono" id="timerDisplay">05:00</div>
+        <div class="timer-btns">
+          <button class="btn primary" id="timerStart">старт</button>
+          <button class="btn" id="timerReset">скинути</button>
+        </div>
+      </div>
+    </div>
+    <p class="tip" style="margin-top:8px;" id="sessionTip">Не можеш почати — постав 5 хвилин і просто відкрий робочий інструмент. Далі зазвичай затягує.</p>
+    <div class="footer-row" style="margin-top:10px;">
+      <span class="tip" id="notifStatus"></span>
+      <button class="btn small" id="notifBtn">🔔 дозволити нагадування</button>
+    </div>
+  </div>
+
+  <div class="card tasks">
+    <p class="card-title">3 задачі на день <span class="link-btn" style="cursor:default;color:var(--text-muted);font-weight:400;">★ — головна задача</span></p>
+    <div class="task-row" id="taskRow0"><div class="task-num">1</div><button class="mit-star" data-mit="0" type="button" title="зробити головною задачею дня">★</button><input type="checkbox" id="tchk0"><input type="text" id="task0" placeholder="напр. залити 2 нові креативи в кампанію X"></div>
+    <div class="task-row" id="taskRow1"><div class="task-num">2</div><button class="mit-star" data-mit="1" type="button" title="зробити головною задачею дня">★</button><input type="checkbox" id="tchk1"><input type="text" id="task1" placeholder="напр. проаналізувати статистику по Y"></div>
+    <div class="task-row" id="taskRow2"><div class="task-num">3</div><button class="mit-star" data-mit="2" type="button" title="зробити головною задачею дня">★</button><input type="checkbox" id="tchk2"><input type="text" id="task2" placeholder="напр. написати звіт і план на завтра"></div>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Матриця Ейзенхауера <span class="link-btn" style="cursor:default;color:var(--text-muted);font-weight:400;">що робити, а що прибрати</span></p>
+    <div class="matrix-grid" id="matrixGrid">
+      <div class="matrix-quad q-do">
+        <div class="matrix-quad-head">
+          <div><p class="matrix-quad-title">Терміново + Важливо</p><p class="matrix-quad-sub">Робити зараз</p></div>
+          <span class="matrix-count" id="matrixCount-do">0</span>
+        </div>
+        <div class="matrix-list" id="matrixList-do"></div>
+        <input type="text" class="field matrix-input" id="matrixInput-do" placeholder="+ нове завдання, Enter">
+        <button type="button" class="matrix-clear" id="matrixClear-do">прибрати виконані</button>
+      </div>
+      <div class="matrix-quad q-plan">
+        <div class="matrix-quad-head">
+          <div><p class="matrix-quad-title">Важливо, не терміново</p><p class="matrix-quad-sub">Планувати</p></div>
+          <span class="matrix-count" id="matrixCount-plan">0</span>
+        </div>
+        <div class="matrix-list" id="matrixList-plan"></div>
+        <input type="text" class="field matrix-input" id="matrixInput-plan" placeholder="+ нове завдання, Enter">
+        <button type="button" class="matrix-clear" id="matrixClear-plan">прибрати виконані</button>
+      </div>
+      <div class="matrix-quad q-delegate">
+        <div class="matrix-quad-head">
+          <div><p class="matrix-quad-title">Терміново, не важливо</p><p class="matrix-quad-sub">Делегувати</p></div>
+          <span class="matrix-count" id="matrixCount-delegate">0</span>
+        </div>
+        <div class="matrix-list" id="matrixList-delegate"></div>
+        <input type="text" class="field matrix-input" id="matrixInput-delegate" placeholder="+ нове завдання, Enter">
+        <button type="button" class="matrix-clear" id="matrixClear-delegate">прибрати виконані</button>
+      </div>
+      <div class="matrix-quad q-drop">
+        <div class="matrix-quad-head">
+          <div><p class="matrix-quad-title">Не терміново + Не важливо</p><p class="matrix-quad-sub">Прибрати / відкласти</p></div>
+          <span class="matrix-count" id="matrixCount-drop">0</span>
+        </div>
+        <div class="matrix-list" id="matrixList-drop"></div>
+        <input type="text" class="field matrix-input" id="matrixInput-drop" placeholder="+ нове завдання, Enter">
+        <button type="button" class="matrix-clear" id="matrixClear-drop">прибрати виконані</button>
+      </div>
+    </div>
+    <p class="tip" style="margin-top:10px;">Завдання тут не зникають опівночі — заповнюй раз і повертайся, поки не розбереш. За виконане в квадранті «робити зараз» — трохи XP.</p>
+  </div>
+
+  <div class="card">
+    <p class="card-title">Розклад дня <button class="link-btn" id="scheduleEditToggle">редагувати</button></p>
+    <div id="blocksList"></div>
+    <div id="scheduleEditor" style="display:none;"></div>
+    <div class="next-up" id="nextUp"></div>
+    <p class="tip schedule-tip focus-mode-hide">Розклад тут — типовий шаблон. Онови його під свій реальний графік один раз, і трекер стане твоїм, а не чужим.</p>
+  </div>
+
+  <div class="card">
+    <p class="card-title">Лог відволікань</p>
+    <div class="distract-row">
+      <div>
+        <div class="distract-count mono" id="distractCount">0</div>
+        <div class="sub" style="font-size:12px;color:var(--text-secondary);">сьогодні зафіксовано</div>
+      </div>
+    </div>
+    <div class="tag-row" id="tagRow"></div>
+    <div class="distract-tally" id="distractTally"></div>
+    <div class="distract-log" id="distractLog"></div>
+    <p class="tip" style="margin-top:10px;">Помітив, що рука тягнеться до телефону — тицьни відповідну кнопку замість того, щоб відкривати додаток. Потім зроби мінімальну дію 5 хвилин по поточному блоку.</p>
+  </div>
+
+  <div class="card notes">
+    <p class="card-title">Підсумок дня</p>
+    <textarea id="notes" placeholder="що вийшло, що спробував, що на завтра..."></textarea>
+  </div>
+
+  <div class="card focus-mode-hide">
+    <p class="card-title">Синхронізація між пристроями <span class="sync-status" id="syncStatus">не підключено</span></p>
+    <div id="cloudSetup">
+      <div class="cloud-row">
+        <input type="text" class="field" id="cloudUrl" placeholder="Supabase Project URL">
+        <input type="text" class="field" id="cloudKey" placeholder="Supabase anon public key">
+      </div>
+      <button class="btn primary" id="cloudConnectBtn">підключити</button>
+    </div>
+    <div id="cloudAuth" style="display:none;">
+      <div class="cloud-row">
+        <input type="email" class="field" id="cloudEmail" placeholder="твій email">
+        <button class="btn primary" id="cloudSendLinkBtn">надіслати посилання для входу</button>
+      </div>
+    </div>
+    <div id="cloudSignedIn" style="display:none;" class="cloud-signed">
+      <span class="cloud-email" id="cloudEmailLabel"></span>
+      <button class="btn" id="cloudSignOutBtn">вийти</button>
+    </div>
+    <p class="tip" style="margin-top:10px;">Безкоштовний Supabase-проєкт займає ~10 хв — покрокова інструкція і schema.sql лежать в README.md поруч із цим файлом. Без підключення трекер і далі повністю працює локально в браузері.</p>
+  </div>
+
+  <div class="footer-row">
+    <span class="tip">Поділись прогресом дня з собою через тиждень або з тим, перед ким звітуєш.</span>
+    <div class="io-row share-row">
+      <button class="btn" id="shareCardBtn">🖼️ картка дня</button>
+      <button class="btn" id="shareTextBtn">📋 копіювати текстом</button>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <span class="tip">Дані живуть у цьому браузері (і в хмарі, якщо підключив синхронізацію). Зроби бекап перед зміною пристрою.</span>
+    <div class="io-row">
+      <button class="btn" id="installBtn" style="display:none;">встановити застосунок</button>
+      <button class="btn" id="exportBtn">експорт</button>
+      <button class="btn" id="importBtn">імпорт</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none;">
+    </div>
+  </div>
+  <div class="footer-row">
+    <span></span>
+    <button class="reset-link" id="resetBtn">почати день заново</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<canvas id="shareCanvas" width="640" height="800" style="display:none;"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ---------- schedule ---------- */
+const DEFAULT_BLOCKS = [
+  {id:'b0', time:'09:00–09:15', start:9*60, end:9*60+15, label:'Старт: кава, план дня', kind:'rest'},
+  {id:'b1', time:'09:15–10:00', start:9*60+15, end:10*60, label:'Фокус-блок 1', kind:'focus'},
+  {id:'b2', time:'10:00–10:10', start:10*60, end:10*60+10, label:'Перерва', kind:'rest'},
+  {id:'b3', time:'10:10–10:55', start:10*60+10, end:10*60+55, label:'Фокус-блок 2', kind:'focus'},
+  {id:'b4', time:'10:55–11:10', start:10*60+55, end:11*60+10, label:'Перерва', kind:'rest'},
+  {id:'b5', time:'11:10–12:30', start:11*60+10, end:12*60+30, label:'Моніторинг кампаній', kind:'focus'},
+  {id:'b6', time:'12:30–13:30', start:12*60+30, end:13*60+30, label:'Обід', kind:'rest'},
+  {id:'b7', time:'13:30–15:00', start:13*60+30, end:15*60, label:'Фокус-блок 3', kind:'focus'},
+  {id:'b8', time:'15:00–15:15', start:15*60, end:15*60+15, label:'Перерва', kind:'rest'},
+  {id:'b9', time:'15:15–17:00', start:15*60+15, end:17*60, label:'Рутина і моніторинг', kind:'focus'},
+  {id:'b10', time:'17:00–17:15', start:17*60, end:17*60+15, label:'Підсумок дня', kind:'rest'},
+];
+function getSchedule(){ return (meta.schedule && meta.schedule.length) ? meta.schedule : DEFAULT_BLOCKS; }
+function getFocusBlocks(){ return getSchedule().filter(b => b.kind === 'focus'); }
+function timeToMin(s){ const p = s.split(':'); return (parseInt(p[0],10)||0)*60 + (parseInt(p[1],10)||0); }
+function minToTime(m){ m = ((m%1440)+1440)%1440; const h = Math.floor(m/60), mm = m%60; return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'); }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- distraction tags ---------- */
+const DISTRACTION_TAGS = [
+  {id:'phone',    icon:'📱', label:'Телефон'},
+  {id:'social',   icon:'🌐', label:'Соцмережі'},
+  {id:'messages', icon:'💬', label:'Повідомлення'},
+  {id:'other',    icon:'💭', label:'Інше'},
+];
+function tagInfo(id){ return DISTRACTION_TAGS.find(t => t.id === id) || {id, icon:'💭', label:id}; }
+function distractionTagCounts(distractions){
+  const m = {};
+  (distractions||[]).forEach(d => { const t = d.tag || 'other'; m[t] = (m[t]||0)+1; });
+  return m;
+}
+
+/* ---------- storage keys ---------- */
+const LS_DAY = 'focustracker.day';
+const LS_HIST = 'focustracker.history';
+const LS_META = 'focustracker.meta';
+const LS_CLOUD = 'focustracker.cloud';
+const LS_SETTINGS = 'focustracker.settings';
+
+const XP = { focusBlock: 15, restBlock: 5, task: 10, distraction: -3, mitBonus: 10, sessionPerMin: 2, matrixTask: 4 };
+const BADGES = [
+  {type:'streak', days:3,   icon:'3',   label:'Перший крок'},
+  {type:'streak', days:7,   icon:'7',   label:'Тиждень'},
+  {type:'streak', days:14,  icon:'14',  label:'Два тижні'},
+  {type:'streak', days:30,  icon:'30',  label:'Місяць'},
+  {type:'streak', days:60,  icon:'60',  label:'Два місяці'},
+  {type:'streak', days:100, icon:'100', label:'Сотня'},
+  {type:'streak', days:200, icon:'200', label:'Марафон'},
+];
+const FLAG_BADGES = [
+  {key:'zeroDistractionDay', icon:'🎯', label:'0 відволікань за день'},
+  {key:'earlyBird',          icon:'🌅', label:'Ранній старт'},
+  {key:'mitStreak5',         icon:'🔥', label:'5 днів з головною'},
+  {key:'perfectWeek',        icon:'💯', label:'Ідеальний тиждень'},
+];
+const LEVEL_TITLES = [
+  {min:1,  title:'Стажер медіабаїнгу'},
+  {min:3,  title:'Джуніор баєр'},
+  {min:6,  title:'Медіабаєр'},
+  {min:10, title:'Оптимізатор кампаній'},
+  {min:15, title:'ROAS-ніндзя'},
+  {min:20, title:'Бюджет-джедай'},
+  {min:30, title:'Легенда трафіку'},
+];
+function titleForLevel(level){
+  let t = LEVEL_TITLES[0].title;
+  for(const l of LEVEL_TITLES){ if(level >= l.min) t = l.title; }
+  return t;
+}
+const WEEKDAY_NAMES = ['неділя','понеділок','вівторок','середа','четвер','п’ятниця','субота'];
+const DISTRACTION_TIPS = [
+  'Зроби 5 повільних вдихів і поверни погляд на поточний блок.',
+  'Постав телефон екраном вниз в іншій кімнаті хоча б на 10 хвилин.',
+  'Запиши, що саме відволікло, одним словом у нотатки — і продовжуй.',
+  'Це нормально. Головне — не піти за імпульсом, а повернутись зараз.',
+  'Спробуй правило 5 хвилин: 5 хв по задачі, потім вирішиш, чи продовжувати.',
+];
+
+/* ---------- settings (sound, focus mode) ---------- */
+function loadSettings(){
+  try{ const raw = localStorage.getItem(LS_SETTINGS); if(raw) return Object.assign({sound:true, focusMode:false}, JSON.parse(raw)); }catch(e){}
+  return { sound:true, focusMode:false };
+}
+let settings = loadSettings();
+function saveSettings(){ try{ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); }catch(e){} }
+
+/* ---------- sound / vibration / toast (work without Notification permission) ---------- */
+let audioCtx = null;
+function beep(freqs){
+  if(!settings.sound) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    let t = audioCtx.currentTime;
+    (freqs||[880]).forEach((f,i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.15, t+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t+0.22);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t+0.24);
+      t += 0.14;
+    });
+  }catch(e){}
+}
+function vibrate(pattern){ try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
+
+let toastTimer = null;
+function showToast(msg){
+  const el = document.getElementById('toast');
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+}
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function todayLabel(){
+  const days = ['неділя','понеділок','вівторок','середа','четвер','п’ятниця','субота'];
+  const months = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+  const d = new Date();
+  const dayName = days[d.getDay()];
+  return dayName.charAt(0).toUpperCase()+dayName.slice(1)+', '+d.getDate()+' '+months[d.getMonth()];
+}
+function currentMinutes(){ const d = new Date(); return d.getHours()*60 + d.getMinutes(); }
+function nowHHMM(){ const d = new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+
+/* ---------- meta (xp, best streak, freezes, schedule) ---------- */
+function loadMeta(){
+  try{
+    const raw = localStorage.getItem(LS_META);
+    if(raw){ const m = JSON.parse(raw); if(!m.flags) m.flags = {}; if(m.mitBestStreak === undefined) m.mitBestStreak = 0; if(!m.matrix) m.matrix = emptyMatrix(); return m; }
+  }catch(e){}
+  let xp = 0, best = 0;
+  try{ xp = parseInt(localStorage.getItem('focustracker.xp') || '0', 10) || 0; }catch(e){}
+  try{ best = parseInt(localStorage.getItem('focustracker.beststreak') || '0', 10) || 0; }catch(e){}
+  return { xp, bestStreak: best, freezes: 1, schedule: null, flags: {}, mitBestStreak: 0, matrix: emptyMatrix(), updatedAt: Date.now() };
+}
+let meta = loadMeta();
+function saveMeta(patch){
+  meta = Object.assign({}, meta, patch, { updatedAt: Date.now() });
+  try{ localStorage.setItem(LS_META, JSON.stringify(meta)); }catch(e){}
+  schedulePush();
+  return meta;
+}
+
+/* ---------- day state & history ---------- */
+function emptyDay(date){
+  const blocks = {};
+  getSchedule().forEach(b => blocks[b.id] = false);
+  return { date, tasks:['','',''], taskChecks:[false,false,false], mit:null, blocks, distractions:[], notes:'', celebrated:false, sessionMinutes:0, updatedAt: Date.now() };
+}
+let state = null;
+
+function loadHistory(){
+  try{ const raw = localStorage.getItem(LS_HIST); return raw ? JSON.parse(raw) : []; }catch(e){ return []; }
+}
+function saveHistory(hist){ try{ localStorage.setItem(LS_HIST, JSON.stringify(hist.slice(-400))); }catch(e){} }
+
+function computeStreakFromList(list){
+  let streak = 0;
+  for(let i = list.length - 1; i >= 0; i--){
+    const e = list[i];
+    if(e.frozen){ streak++; continue; }
+    if((e.pct||0) >= 50) streak++; else break;
+  }
+  return streak;
+}
+
+function finalizeEntry(day){
+  const schedule = getSchedule();
+  const total = schedule.length;
+  const done = Object.values(day.blocks).filter(Boolean).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  const focusList = schedule.filter(b => b.kind === 'focus');
+  const focusDone = focusList.filter(b => day.blocks[b.id]).length;
+  const mitDone = (day.mit !== null && day.mit !== undefined) ? !!day.taskChecks[day.mit] : false;
+  return {
+    date: day.date,
+    pct,
+    focusDone,
+    focusTotal: focusList.length,
+    tasksDone: day.taskChecks.filter(Boolean).length,
+    distractionTags: distractionTagCounts(day.distractions),
+    distractionCount: (day.distractions||[]).length,
+    mitDone,
+    sessionMinutes: day.sessionMinutes || 0,
+    frozen: false,
+    updatedAt: day.updatedAt || Date.now(),
+  };
+}
+
+function loadDay(){
+  let day;
+  try{ const raw = localStorage.getItem(LS_DAY); day = raw ? JSON.parse(raw) : null; }catch(e){ day = null; }
+  const today = todayStr();
+  if(!day || day.date !== today){
+    if(day){
+      const hist = loadHistory();
+      const priorStreak = computeStreakFromList(hist);
+      const entry = finalizeEntry(day);
+      if(entry.pct < 50 && priorStreak > 0 && meta.freezes > 0){
+        entry.frozen = true;
+        saveMeta({ freezes: meta.freezes - 1 });
+      }
+      if(entry.distractionCount === 0 && entry.pct >= 50 && !meta.flags.zeroDistractionDay){
+        saveMeta({ flags: Object.assign({}, meta.flags, { zeroDistractionDay: true }) });
+      }
+      hist.push(entry);
+      saveHistory(hist);
+      if(!entry.frozen){
+        const newStreak = computeStreakFromList(hist);
+        if(newStreak > 0 && newStreak % 7 === 0 && meta.freezes < 2){
+          saveMeta({ freezes: Math.min(2, meta.freezes + 1) });
+        }
+      }
+    }
+    notifiedToday = new Set();
+    day = emptyDay(today);
+    saveDay(day);
+  }
+  return day;
+}
+function saveDay(day){
+  day.updatedAt = Date.now();
+  try{ localStorage.setItem(LS_DAY, JSON.stringify(day)); }catch(e){}
+  schedulePush();
+}
+
+function addXP(delta){ saveMeta({ xp: Math.max(0, meta.xp + delta) }); renderLevel(); }
+
+function renderLevel(){
+  const perLevel = 150;
+  const level = Math.floor(meta.xp/perLevel) + 1;
+  const into = meta.xp % perLevel;
+  document.getElementById('levelBadge').textContent = 'LVL ' + level;
+  document.getElementById('xpLabel').textContent = meta.xp + ' XP';
+  document.getElementById('xpFill').style.width = Math.round((into/perLevel)*100) + '%';
+  document.getElementById('levelTitle').textContent = titleForLevel(level);
+}
+
+function todayPct(){
+  const total = getSchedule().length;
+  if(!total) return 0;
+  const done = Object.values(state.blocks).filter(Boolean).length;
+  return Math.round((done/total)*100);
+}
+
+/* ---------- schedule blocks (view + edit) ---------- */
+let notifiedToday = new Set();
+
+function renderBlocks(){
+  const list = document.getElementById('blocksList');
+  list.innerHTML = '';
+  const now = currentMinutes();
+  getSchedule().forEach(b => {
+    const isNow = now >= b.start && now < b.end;
+    const row = document.createElement('div');
+    row.className = 'block' + (state.blocks[b.id] ? ' checked' : '') + (isNow ? ' active' : '');
+    row.innerHTML = `
+      <input type="checkbox" ${state.blocks[b.id] ? 'checked' : ''} data-id="${b.id}">
+      <span class="time mono">${b.time}</span>
+      <span class="label">${escapeHtml(b.label)}</span>
+      <span class="kind ${b.kind}">${b.kind === 'focus' ? 'фокус' : 'відпочинок'}</span>
+    `;
+    row.querySelector('input').addEventListener('change', e => {
+      const checked = e.target.checked;
+      state.blocks[b.id] = checked;
+      const gained = b.kind === 'focus' ? XP.focusBlock : XP.restBlock;
+      addXP(checked ? gained : -gained);
+      saveDay(state);
+      row.classList.toggle('checked', checked);
+      if(checked){
+        row.classList.add('pulse');
+        setTimeout(() => row.classList.remove('pulse'), 400);
+      }
+      renderAll();
+    });
+    list.appendChild(row);
+  });
+  renderNextUp(now);
+  maybeNotifyBlockStart(now);
+  updateTabTitle(now);
+}
+
+function renderNextUp(now){
+  const el = document.getElementById('nextUp');
+  if(!el) return;
+  const schedule = getSchedule();
+  const active = schedule.find(b => now >= b.start && now < b.end);
+  const upcoming = schedule.find(b => b.start > now);
+  if(active){
+    el.textContent = '▶ зараз: ' + active.label + ' · ще ' + (active.end - now) + ' хв';
+  } else if(upcoming){
+    el.textContent = 'далі: ' + upcoming.label + ' через ' + (upcoming.start - now) + ' хв';
+  } else {
+    el.textContent = 'на сьогодні блоків більше немає — гарного завершення дня.';
+  }
+}
+
+function updateTabTitle(now){
+  const schedule = getSchedule();
+  const active = schedule.find(b => now >= b.start && now < b.end);
+  if(active){
+    document.title = (active.end - now) + ' хв · ' + active.label;
+  } else {
+    document.title = 'Фокус-трекер';
+  }
+}
+
+let scheduleEditing = false;
+let draftSchedule = [];
+
+function toggleScheduleEdit(force){
+  scheduleEditing = (typeof force === 'boolean') ? force : !scheduleEditing;
+  document.getElementById('blocksList').style.display = scheduleEditing ? 'none' : '';
+  document.getElementById('scheduleEditor').style.display = scheduleEditing ? '' : 'none';
+  document.getElementById('scheduleEditToggle').textContent = scheduleEditing ? 'готово' : 'редагувати';
+  if(scheduleEditing){
+    draftSchedule = getSchedule().map(b => ({ start: b.start, end: b.end, label: b.label, kind: b.kind }));
+    renderScheduleEditor();
+  }
+}
+
+function renderScheduleEditor(){
+  const wrap = document.getElementById('scheduleEditor');
+  wrap.innerHTML = '';
+  draftSchedule.forEach((b, i) => {
+    const row = document.createElement('div');
+    row.className = 'schedule-edit-row';
+    row.innerHTML = `
+      <input type="time" class="field mono" value="${minToTime(b.start)}" data-i="${i}" data-f="start">
+      <span class="dash">–</span>
+      <input type="time" class="field mono" value="${minToTime(b.end)}" data-i="${i}" data-f="end">
+      <input type="text" class="field" value="${escapeHtml(b.label)}" placeholder="назва блоку" data-i="${i}" data-f="label">
+      <select class="field" data-i="${i}" data-f="kind">
+        <option value="focus" ${b.kind==='focus'?'selected':''}>фокус</option>
+        <option value="rest" ${b.kind==='rest'?'selected':''}>відпочинок</option>
+      </select>
+      <button class="btn small" type="button" data-remove="${i}">✕</button>
+    `;
+    wrap.appendChild(row);
+  });
+  const actions = document.createElement('div');
+  actions.className = 'schedule-actions';
+  actions.innerHTML = `
+    <button class="btn" type="button" id="scheduleAddRow">+ додати блок</button>
+    <button class="btn primary" type="button" id="scheduleSave">зберегти розклад</button>
+    <button class="btn" type="button" id="scheduleReset">типовий розклад</button>
+  `;
+  wrap.appendChild(actions);
+
+  wrap.querySelectorAll('.field').forEach(el => {
+    el.addEventListener('input', e => {
+      const i = +e.target.dataset.i, f = e.target.dataset.f;
+      if(f === 'start' || f === 'end') draftSchedule[i][f] = timeToMin(e.target.value);
+      else draftSchedule[i][f] = e.target.value;
+    });
+  });
+  wrap.querySelectorAll('[data-remove]').forEach(el => {
+    el.addEventListener('click', e => {
+      draftSchedule.splice(+e.target.dataset.remove, 1);
+      renderScheduleEditor();
+    });
+  });
+  document.getElementById('scheduleAddRow').addEventListener('click', () => {
+    const lastEnd = draftSchedule.length ? draftSchedule[draftSchedule.length-1].end : 9*60;
+    draftSchedule.push({ start: lastEnd, end: lastEnd+30, label:'', kind:'focus' });
+    renderScheduleEditor();
+  });
+  document.getElementById('scheduleSave').addEventListener('click', saveScheduleFromDraft);
+  document.getElementById('scheduleReset').addEventListener('click', () => {
+    draftSchedule = DEFAULT_BLOCKS.map(b => ({ start:b.start, end:b.end, label:b.label, kind:b.kind }));
+    renderScheduleEditor();
+  });
+}
+
+function saveScheduleFromDraft(){
+  const cleaned = draftSchedule
+    .filter(b => b.label.trim() && b.end > b.start)
+    .sort((a,b) => a.start - b.start)
+    .map((b,i) => ({ id:'b'+i, time: minToTime(b.start)+'–'+minToTime(b.end), start:b.start, end:b.end, label:b.label.trim(), kind:b.kind }));
+  if(!cleaned.length){ alert('Додай хоча б один блок з назвою.'); return; }
+  saveMeta({ schedule: cleaned });
+  state.blocks = {};
+  cleaned.forEach(b => state.blocks[b.id] = false);
+  saveDay(state);
+  toggleScheduleEdit(false);
+  renderBlocks();
+  renderAll();
+}
+
+/* ---------- rings ---------- */
+function ringSvg(pct, colorVar, id){
+  const r = 32, c = 2*Math.PI*r;
+  const offset = c - (Math.min(pct,100)/100)*c;
+  return `<svg class="ring-svg" width="76" height="76" viewBox="0 0 76 76">
+    <circle class="track" cx="38" cy="38" r="${r}" stroke-width="7"></circle>
+    <circle class="fill" id="${id}" cx="38" cy="38" r="${r}" stroke-width="7"
+      stroke="${colorVar}" stroke-dasharray="${c}" stroke-dashoffset="${offset}"
+      transform="rotate(-90 38 38)"></circle>
+  </svg>`;
+}
+function renderRings(){
+  const focusBlocks = getFocusBlocks();
+  const focusDone = focusBlocks.filter(b => state.blocks[b.id]).length;
+  const focusPct = focusBlocks.length ? Math.round((focusDone/focusBlocks.length)*100) : 0;
+  const tasksDone = state.taskChecks.filter(Boolean).length;
+  const tasksPct = Math.round((tasksDone/3)*100);
+
+  const row = document.getElementById('ringsRow');
+  row.innerHTML = `
+    <div class="ring-item">
+      <div style="position:relative;">
+        ${ringSvg(focusPct, 'var(--accent)', 'ringFocus')}
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${focusPct}%</div>
+      </div>
+      <div class="ring-num">${focusDone}/${focusBlocks.length}</div>
+      <div class="ring-lbl">фокус-блоки</div>
+    </div>
+    <div class="ring-item">
+      <div style="position:relative;">
+        ${ringSvg(tasksPct, 'var(--success)', 'ringTasks')}
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${tasksPct}%</div>
+      </div>
+      <div class="ring-num">${tasksDone}/3</div>
+      <div class="ring-lbl">задачі</div>
+    </div>
+  `;
+}
+
+function renderMitLine(){
+  const el = document.getElementById('mitLine');
+  if(!el) return;
+  if(state.mit === null || state.mit === undefined || !((state.tasks[state.mit]||'').trim())){
+    el.classList.remove('show','done');
+    return;
+  }
+  const done = !!state.taskChecks[state.mit];
+  el.classList.add('show');
+  el.classList.toggle('done', done);
+  el.textContent = (done ? '✓ ' : '★ ') + 'Головна задача: ' + state.tasks[state.mit];
+}
+
+/* ---------- matrix (Ейзенхауер: терміново × важливо) ---------- */
+const MATRIX_QUADS = ['do', 'plan', 'delegate', 'drop'];
+function emptyMatrix(){ return { do: [], plan: [], delegate: [], drop: [] }; }
+function genId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function addMatrixTask(quad, text){
+  text = (text || '').trim();
+  if(!text) return;
+  const items = ((meta.matrix && meta.matrix[quad]) || []).concat([{ id: genId(), text, done: false, createdAt: Date.now() }]);
+  saveMeta({ matrix: Object.assign({}, meta.matrix, { [quad]: items }) });
+  renderMatrix();
+}
+function toggleMatrixTask(quad, id, done){
+  const items = ((meta.matrix && meta.matrix[quad]) || []).map(t => t.id === id ? Object.assign({}, t, { done }) : t);
+  const xp = Math.max(0, meta.xp + (done ? XP.matrixTask : -XP.matrixTask));
+  saveMeta({ matrix: Object.assign({}, meta.matrix, { [quad]: items }), xp });
+  renderLevel();
+  renderMatrix();
+}
+function deleteMatrixTask(quad, id){
+  const items = ((meta.matrix && meta.matrix[quad]) || []).filter(t => t.id !== id);
+  saveMeta({ matrix: Object.assign({}, meta.matrix, { [quad]: items }) });
+  renderMatrix();
+}
+function clearDoneMatrixTasks(quad){
+  const items = ((meta.matrix && meta.matrix[quad]) || []).filter(t => !t.done);
+  saveMeta({ matrix: Object.assign({}, meta.matrix, { [quad]: items }) });
+  renderMatrix();
+}
+function renderMatrix(){
+  MATRIX_QUADS.forEach(quad => {
+    const list = document.getElementById('matrixList-' + quad);
+    const countEl = document.getElementById('matrixCount-' + quad);
+    if(!list || !countEl) return;
+    const items = (meta.matrix && meta.matrix[quad]) || [];
+    countEl.textContent = items.filter(t => !t.done).length;
+    list.innerHTML = '';
+    if(!items.length){
+      const empty = document.createElement('p');
+      empty.className = 'matrix-empty';
+      empty.textContent = 'порожньо';
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'matrix-item' + (t.done ? ' done' : '');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = !!t.done;
+      chk.addEventListener('change', e => toggleMatrixTask(quad, t.id, e.target.checked));
+      const text = document.createElement('span');
+      text.className = 'matrix-text';
+      text.textContent = t.text;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'matrix-del';
+      del.title = 'видалити';
+      del.textContent = '✕';
+      del.addEventListener('click', () => deleteMatrixTask(quad, t.id));
+      row.appendChild(chk);
+      row.appendChild(text);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  });
+}
+
+/* ---------- streaks & badges ---------- */
+function computeMitStreakFromList(list){
+  let streak = 0;
+  for(let i = list.length - 1; i >= 0; i--){
+    if(list[i].mitDone) streak++; else break;
+  }
+  return streak;
+}
+function checkAchievements(hist){
+  const combinedMit = hist.concat([{ mitDone: state.mit !== null && !!state.taskChecks[state.mit] }]);
+  const mitStreak = computeMitStreakFromList(combinedMit);
+  const patch = {};
+  if(mitStreak > (meta.mitBestStreak||0)) patch.mitBestStreak = mitStreak;
+  const flags = Object.assign({}, meta.flags);
+  let flagsChanged = false;
+  if(mitStreak >= 5 && !flags.mitStreak5){ flags.mitStreak5 = true; flagsChanged = true; }
+  const last7 = hist.slice(-6).concat([{ pct: todayPct() }]);
+  if(last7.length === 7 && last7.every(e => (e.pct||0) >= 100) && !flags.perfectWeek){ flags.perfectWeek = true; flagsChanged = true; }
+  if(flagsChanged) patch.flags = flags;
+  if(Object.keys(patch).length) saveMeta(patch);
+}
+function renderStreaks(hist){
+  const combined = hist.concat([{ pct: todayPct(), frozen: false }]);
+  const cur = computeStreakFromList(combined);
+  if(cur > meta.bestStreak){
+    saveMeta({ bestStreak: cur });
+    if(cur >= 3) fireConfetti();
+  }
+  checkAchievements(hist);
+  document.getElementById('streakNum').textContent = cur;
+  document.getElementById('bestStreakNum').textContent = meta.bestStreak;
+  document.getElementById('totalDaysNum').textContent = hist.length + 1;
+  document.getElementById('freezeNum').textContent = meta.freezes;
+  renderMitLine();
+  renderBadges();
+}
+function renderBadges(){
+  const row = document.getElementById('badgesRow');
+  row.innerHTML = '';
+  BADGES.forEach(b => {
+    const unlocked = meta.bestStreak >= b.days;
+    const el = document.createElement('div');
+    el.className = 'badge' + (unlocked ? ' unlocked' : '');
+    el.innerHTML = `<div class="badge-icon mono">${b.icon}</div><div class="badge-lbl">${b.label}</div>`;
+    row.appendChild(el);
+  });
+  const flagRow = document.getElementById('flagBadgesRow');
+  if(flagRow){
+    flagRow.innerHTML = '';
+    FLAG_BADGES.forEach(b => {
+      const unlocked = !!(meta.flags && meta.flags[b.key]);
+      const el = document.createElement('div');
+      el.className = 'badge flag' + (unlocked ? ' unlocked' : '');
+      el.innerHTML = `<div class="badge-icon">${b.icon}</div><div class="badge-lbl">${b.label}</div>`;
+      flagRow.appendChild(el);
+    });
+  }
+}
+
+/* ---------- heatmap ---------- */
+function heatTier(pct){
+  if(pct === null || pct === undefined) return 0;
+  if(pct <= 0) return 0;
+  if(pct < 25) return 1;
+  if(pct < 50) return 2;
+  if(pct < 75) return 3;
+  if(pct < 100) return 4;
+  return 5;
+}
+function renderHeatmap(hist){
+  const map = {};
+  hist.forEach(h => map[h.date] = h);
+  map[state.date] = { pct: todayPct(), frozen:false };
+
+  const weeks = 26;
+  const totalDays = weeks*7;
+  const container = document.getElementById('heatmap');
+  container.innerHTML = '';
+
+  const weekdaysCol = document.createElement('div');
+  weekdaysCol.className = 'heat-weekdays';
+  ['Пн','','Ср','','Пт','',''].forEach(l => {
+    const s = document.createElement('span');
+    s.textContent = l;
+    weekdaysCol.appendChild(s);
+  });
+  container.appendChild(weekdaysCol);
+
+  const startOffset = totalDays - 1;
+  let dateCursor = new Date();
+  dateCursor.setDate(dateCursor.getDate() - startOffset);
+  let jsDow = dateCursor.getDay();
+  const leadPad = (jsDow === 0) ? 6 : jsDow - 1;
+
+  const cells = [];
+  for(let i=0;i<leadPad;i++) cells.push(null);
+  for(let i=0;i<totalDays;i++){
+    const d = new Date();
+    d.setDate(d.getDate() - (startOffset - i));
+    const ds = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    cells.push({ date: ds, entry: map[ds] });
+  }
+  while(cells.length % 7 !== 0) cells.push(null);
+
+  const colCount = cells.length/7;
+  for(let c=0;c<colCount;c++){
+    const col = document.createElement('div');
+    col.className = 'heat-col';
+    for(let r=0;r<7;r++){
+      const cell = cells[c*7+r];
+      const div = document.createElement('div');
+      div.className = 'heat-cell';
+      if(cell && cell.entry){
+        const tier = heatTier(cell.entry.pct);
+        if(tier>0) div.setAttribute('data-tier', tier);
+        if(cell.entry.frozen) div.classList.add('is-frozen');
+        div.title = cell.date + ': ' + (cell.entry.pct||0) + '%' + (cell.entry.frozen ? ' (захищено заморозкою)' : '');
+      }
+      col.appendChild(div);
+    }
+    container.appendChild(col);
+  }
+}
+
+/* ---------- weekly review ---------- */
+function computeWeekly(hist){
+  const todayEntry = {
+    date: state.date, pct: todayPct(),
+    focusDone: getFocusBlocks().filter(b => state.blocks[b.id]).length,
+    focusTotal: getFocusBlocks().length,
+    tasksDone: state.taskChecks.filter(Boolean).length,
+    distractionTags: distractionTagCounts(state.distractions),
+    mitDone: state.mit !== null && !!state.taskChecks[state.mit],
+    mitSet: state.mit !== null && state.mit !== undefined,
+  };
+  const combined = hist.concat([todayEntry]);
+  const last7 = combined.slice(-7);
+  const prev7 = combined.slice(-14, -7);
+  const avg = arr => arr.length ? Math.round(arr.reduce((s,e) => s+(e.pct||0), 0)/arr.length) : 0;
+  const focusSum = arr => arr.reduce((s,e) => s+(e.focusDone||0), 0);
+  const tagSum = arr => {
+    const m = {};
+    arr.forEach(e => { const t = e.distractionTags||{}; Object.keys(t).forEach(k => { m[k]=(m[k]||0)+t[k]; }); });
+    return m;
+  };
+  const last7Avg = avg(last7), prev7Avg = avg(prev7);
+  const tags = tagSum(last7);
+  let topTag = null, topCount = 0;
+  Object.keys(tags).forEach(k => { if(tags[k] > topCount){ topCount = tags[k]; topTag = k; } });
+  const mitDays = last7.filter(e => e.mitDone).length;
+  return {
+    last7Avg, prev7Avg, delta: last7Avg - prev7Avg,
+    focusThisWeek: focusSum(last7), focusPrevWeek: focusSum(prev7),
+    topTag, topCount, daysLogged: last7.length, mitDays,
+  };
+}
+function computeMonth(hist){
+  const todayEntry = {
+    date: state.date, pct: todayPct(),
+    focusDone: getFocusBlocks().filter(b => state.blocks[b.id]).length,
+    distractionCount: state.distractions.length,
+    mitDone: state.mit !== null && !!state.taskChecks[state.mit],
+  };
+  const last30 = hist.concat([todayEntry]).slice(-30);
+  const avgPct = last30.length ? Math.round(last30.reduce((s,e)=>s+(e.pct||0),0)/last30.length) : 0;
+  const totalFocus = last30.reduce((s,e)=>s+(e.focusDone||0),0);
+  const totalDistractions = last30.reduce((s,e)=>s+(e.distractionCount||0),0);
+  const mitRate = last30.length ? Math.round(last30.filter(e=>e.mitDone).length/last30.length*100) : 0;
+  return { avgPct, totalFocus, totalDistractions, mitRate, daysLogged: last30.length };
+}
+function weekdayInsight(hist){
+  if(hist.length < 10) return '';
+  const combined = hist.concat([{ date: state.date, pct: todayPct() }]);
+  const sums = {}, counts = {};
+  combined.forEach(e => {
+    if(!e.date) return;
+    const dow = new Date(e.date+'T00:00:00').getDay();
+    sums[dow] = (sums[dow]||0) + (e.pct||0);
+    counts[dow] = (counts[dow]||0) + 1;
+  });
+  let worstDow = null, worstAvg = 101;
+  Object.keys(sums).forEach(k => {
+    if(counts[k] < 2) return;
+    const avgD = sums[k]/counts[k];
+    if(avgD < worstAvg){ worstAvg = avgD; worstDow = +k; }
+  });
+  if(worstDow === null) return '';
+  return 'Найслабший день тижня зазвичай — ' + WEEKDAY_NAMES[worstDow] + ' (в середньому ' + Math.round(worstAvg) + '%). Заплануй на нього щось легше.';
+}
+function renderMonth(hist){
+  const el = document.getElementById('monthRow');
+  const tipEl = document.getElementById('insightTip');
+  if(!el) return;
+  const m = computeMonth(hist);
+  el.innerHTML = `
+    <div class="streak-item"><div class="num mono">${m.avgPct}%</div><div class="lbl">середній прогрес</div></div>
+    <div class="streak-item"><div class="num mono">${m.totalFocus}</div><div class="lbl">фокус-блоків</div></div>
+    <div class="streak-item"><div class="num mono">${m.totalDistractions}</div><div class="lbl">відволікань</div></div>
+    <div class="streak-item"><div class="num mono">${m.mitRate}%</div><div class="lbl">головна задача закрита</div></div>
+  `;
+  tipEl.textContent = weekdayInsight(hist) || ('Дані за останні ' + m.daysLogged + ' дн.');
+}
+function renderWeekly(hist){
+  const w = computeWeekly(hist);
+  const row = document.getElementById('weeklyRow');
+  const deltaCls = w.delta > 0 ? 'up' : (w.delta < 0 ? 'down' : '');
+  const deltaSign = w.delta > 0 ? '+' : '';
+  row.innerHTML = `
+    <div class="streak-item"><div class="num mono ${deltaCls}">${w.last7Avg}%</div><div class="lbl">середнє за 7 днів</div></div>
+    <div class="streak-item"><div class="num mono ${deltaCls}">${deltaSign}${w.delta}%</div><div class="lbl">до минулого тижня</div></div>
+    <div class="streak-item"><div class="num mono">${w.focusThisWeek}</div><div class="lbl">фокус-блоків за тиждень</div></div>
+  `;
+  const trend = document.getElementById('weeklyTrend');
+  let msg;
+  if(w.daysLogged < 3){
+    msg = 'Ще замало днів для порівняння — продовжуй, за пару днів зʼявиться тренд.';
+  } else if(w.delta > 4){
+    msg = 'Краще, ніж минулого тижня. 📈';
+  } else if(w.delta < -4){
+    msg = 'Трохи просів порівняно з минулим тижнем — не страшно, головне повернутись сьогодні.';
+  } else {
+    msg = 'Тримаєш стабільний темп цього тижня.';
+  }
+  if(w.topTag){
+    const t = tagInfo(w.topTag);
+    msg += ' Найчастіше відволікає: ' + t.icon + ' ' + t.label.toLowerCase() + ' (' + w.topCount + ' раз(и)).';
+  }
+  if(w.daysLogged >= 3){
+    msg += ' Головну задачу закрив(ла) ' + w.mitDays + ' з ' + w.daysLogged + ' днів.';
+  }
+  trend.textContent = msg;
+}
+
+/* ---------- tasks ---------- */
+function renderTasks(){
+  for(let i=0;i<3;i++){
+    document.getElementById('task'+i).value = state.tasks[i] || '';
+    document.getElementById('tchk'+i).checked = !!state.taskChecks[i];
+    const isMit = state.mit === i;
+    document.getElementById('taskRow'+i).classList.toggle('is-mit', isMit);
+    const starBtn = document.querySelector('.mit-star[data-mit="'+i+'"]');
+    if(starBtn) starBtn.classList.toggle('on', isMit);
+  }
+  renderMitLine();
+}
+
+/* ---------- distractions ---------- */
+function renderDistractionTags(){
+  const row = document.getElementById('tagRow');
+  row.innerHTML = '';
+  DISTRACTION_TAGS.forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'tag-btn';
+    btn.type = 'button';
+    btn.innerHTML = `<span>${t.icon}</span><span>${t.label}</span>`;
+    btn.addEventListener('click', () => {
+      state.distractions.push({ time: nowHHMM(), tag: t.id });
+      addXP(XP.distraction);
+      saveDay(state);
+      renderDistractions();
+      showToast(DISTRACTION_TIPS[Math.floor(Math.random()*DISTRACTION_TIPS.length)]);
+    });
+    row.appendChild(btn);
+  });
+}
+function renderDistractions(){
+  document.getElementById('distractCount').textContent = state.distractions.length;
+  const tally = distractionTagCounts(state.distractions);
+  const tallyEl = document.getElementById('distractTally');
+  tallyEl.innerHTML = Object.keys(tally).length
+    ? Object.keys(tally).map(k => { const t = tagInfo(k); return t.icon + '×' + tally[k]; }).join('  ')
+    : '';
+  const log = document.getElementById('distractLog');
+  log.innerHTML = '';
+  state.distractions.forEach((d, i) => {
+    const s = document.createElement('span');
+    const t = tagInfo(d.tag);
+    const label = document.createElement('span');
+    label.textContent = t.icon + ' ' + d.time;
+    const del = document.createElement('button');
+    del.className = 'del-btn';
+    del.type = 'button';
+    del.title = 'прибрати (натиснув(ла) помилково)';
+    del.textContent = '✕';
+    del.addEventListener('click', () => {
+      state.distractions.splice(i, 1);
+      addXP(-XP.distraction);
+      saveDay(state);
+      renderDistractions();
+    });
+    s.appendChild(label);
+    s.appendChild(del);
+    log.appendChild(s);
+  });
+}
+
+/* ---------- celebration ---------- */
+function checkCelebration(){
+  const banner = document.getElementById('celebrateBanner');
+  if(todayPct() === 100 && !state.celebrated){
+    state.celebrated = true;
+    saveDay(state);
+    banner.textContent = 'День закрито на 100%. Так тримати.';
+    banner.classList.add('show');
+    fireConfetti();
+  } else if(todayPct() < 100){
+    banner.classList.remove('show');
+  }
+}
+function fireConfetti(){
+  if(typeof confetti === 'function'){
+    confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ['#4c8dff','#3ecf8e','#f0c14b'] });
+  }
+}
+
+/* ---------- notifications ---------- */
+function renderNotifStatus(){
+  const el = document.getElementById('notifStatus');
+  if(!('Notification' in window)){ el.textContent = 'Нагадування не підтримуються цим браузером.'; return; }
+  const p = Notification.permission;
+  el.textContent = p === 'granted' ? 'Нагадування увімкнено.'
+    : p === 'denied' ? 'Нагадування заблоковано в налаштуваннях браузера.'
+    : 'Дозволь нагадування — сповіщатиме про початок кожного блоку.';
+}
+let lastCheckedMinute = null;
+function maybeNotifyBlockStart(now){
+  // Widen the catch window to [lastCheckedMinute, now] instead of a fixed
+  // "now - start < 2" guess, so a throttled background tab (browsers slow
+  // setInterval when hidden) doesn't silently skip a block-start alert.
+  const windowStart = lastCheckedMinute === null ? now : lastCheckedMinute;
+  getSchedule().forEach(b => {
+    if(b.start >= windowStart && b.start <= now && !notifiedToday.has(b.id)){
+      notifiedToday.add(b.id);
+      beep(b.kind === 'focus' ? [660,880] : [520]);
+      vibrate(b.kind === 'focus' ? [80,60,80] : [60]);
+      if('Notification' in window && Notification.permission === 'granted'){
+        try{
+          new Notification('Фокус-трекер', {
+            body: (b.kind === 'focus' ? 'Час фокусу: ' : 'Перерва: ') + b.label,
+            icon: 'icon-192.png',
+          });
+        }catch(e){}
+      }
+    }
+  });
+  lastCheckedMinute = now;
+}
+
+/* ---------- focus session: presets + timer + growing plant ---------- */
+const SESSION_PRESETS = [5, 15, 25, 45];
+let sessionTotalMinutes = 5;
+let timerSeconds = sessionTotalMinutes * 60;
+let timerInterval = null;
+let sessionActive = false;
+
+function renderPresets(){
+  const row = document.getElementById('presetRow');
+  if(!row) return;
+  row.innerHTML = '';
+  SESSION_PRESETS.forEach(min => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn' + (min === sessionTotalMinutes ? ' active' : '');
+    btn.type = 'button';
+    btn.textContent = min + ' хв';
+    btn.addEventListener('click', () => {
+      if(timerInterval) return;
+      sessionTotalMinutes = min;
+      timerSeconds = min * 60;
+      sessionActive = false;
+      renderPresets();
+      renderTimer();
+      resetPlant();
+    });
+    row.appendChild(btn);
+  });
+}
+function resetPlant(){
+  const el = document.getElementById('plantEmoji');
+  if(!el) return;
+  el.classList.remove('grown', 'wilt');
+  el.textContent = '🌱';
+}
+function updatePlantVisual(){
+  const el = document.getElementById('plantEmoji');
+  if(!el) return;
+  const total = sessionTotalMinutes * 60;
+  const frac = total ? (total - timerSeconds) / total : 0;
+  el.classList.remove('wilt');
+  if(frac >= 1){ el.textContent = '🌳'; el.classList.add('grown'); }
+  else if(frac >= 0.55){ el.textContent = '🌿'; el.classList.add('grown'); }
+  else if(frac >= 0.2){ el.textContent = '🌿'; el.classList.remove('grown'); }
+  else { el.textContent = '🌱'; el.classList.remove('grown'); }
+}
+function renderTimer(){
+  const m = Math.floor(timerSeconds/60);
+  const s = timerSeconds%60;
+  document.getElementById('timerDisplay').textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  updatePlantVisual();
+}
+function startTimer(){
+  if(timerInterval) return;
+  sessionActive = true;
+  const btn = document.getElementById('timerStart');
+  btn.textContent = 'пауза';
+  timerInterval = setInterval(() => {
+    timerSeconds--;
+    renderTimer();
+    document.title = String(Math.floor(timerSeconds/60)).padStart(2,'0') + ':' + String(timerSeconds%60).padStart(2,'0') + ' · фокус-сесія';
+    if(timerSeconds <= 0){
+      clearInterval(timerInterval);
+      timerInterval = null;
+      sessionActive = false;
+      btn.textContent = 'старт';
+      document.getElementById('timerDisplay').textContent = 'готово! 🌳';
+      const gained = sessionTotalMinutes * XP.sessionPerMin;
+      addXP(gained);
+      state.sessionMinutes = (state.sessionMinutes || 0) + sessionTotalMinutes;
+      saveDay(state);
+      beep([660,880,1040]);
+      vibrate([60,40,60,40,120]);
+      fireConfetti();
+      showToast('Сесію завершено — +' + gained + ' XP. Паросток виріс. 🌳');
+      document.title = 'Фокус-трекер';
+      setTimeout(() => { timerSeconds = sessionTotalMinutes*60; renderTimer(); resetPlant(); }, 2400);
+    }
+  }, 1000);
+}
+function pauseTimer(){
+  clearInterval(timerInterval);
+  timerInterval = null;
+  document.getElementById('timerStart').textContent = 'старт';
+  document.title = 'Фокус-трекер';
+}
+function resetSession(){
+  const wasInProgress = sessionActive && timerSeconds > 0 && timerSeconds < sessionTotalMinutes*60;
+  pauseTimer();
+  sessionActive = false;
+  if(wasInProgress){
+    const el = document.getElementById('plantEmoji');
+    if(el){ el.classList.remove('grown'); el.classList.add('wilt'); el.textContent = '🥀'; }
+    showToast('Сесію перервано — паросток зів’яв. Не страшно, спробуй ще раз.');
+    setTimeout(() => { timerSeconds = sessionTotalMinutes*60; renderTimer(); resetPlant(); }, 1200);
+  } else {
+    timerSeconds = sessionTotalMinutes*60;
+    renderTimer();
+    resetPlant();
+  }
+}
+
+/* ---------- render all ---------- */
+function renderAll(){
+  const hist = loadHistory();
+  renderRings();
+  renderStreaks(hist);
+  renderHeatmap(hist);
+  renderWeekly(hist);
+  renderMonth(hist);
+  checkCelebration();
+}
+
+/* ---------- export / import ---------- */
+function exportData(){
+  const payload = {
+    day: localStorage.getItem(LS_DAY),
+    history: localStorage.getItem(LS_HIST),
+    meta: localStorage.getItem(LS_META),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'focus-tracker-backup.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function importData(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const payload = JSON.parse(e.target.result);
+      if(payload.day) localStorage.setItem(LS_DAY, payload.day);
+      if(payload.history) localStorage.setItem(LS_HIST, payload.history);
+      if(payload.meta) localStorage.setItem(LS_META, payload.meta);
+      location.reload();
+    }catch(err){ alert('Не вдалося прочитати файл бекапу.'); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- share day card (accountability) ---------- */
+function buildShareSummaryText(){
+  const pct = todayPct();
+  const focusBlocks = getFocusBlocks();
+  const focusDone = focusBlocks.filter(b => state.blocks[b.id]).length;
+  const streak = document.getElementById('streakNum').textContent;
+  const level = document.getElementById('levelBadge').textContent;
+  const mitText = (state.mit !== null && (state.tasks[state.mit]||'').trim()) ? state.tasks[state.mit] : null;
+  const lines = [
+    '📊 Фокус-трекер — ' + todayLabel(),
+    'Прогрес дня: ' + pct + '%',
+    'Фокус-блоки: ' + focusDone + '/' + focusBlocks.length,
+    'Стрік: ' + streak + ' дн · ' + level,
+    'Відволікань: ' + state.distractions.length,
+  ];
+  if(mitText) lines.push('Головна задача: ' + (state.taskChecks[state.mit] ? '✅ ' : '⭕ ') + mitText);
+  return lines.join('\n');
+}
+function drawStat(ctx, x, y, num, lbl, color){
+  ctx.fillStyle = color;
+  ctx.font = '700 26px -apple-system, Arial, sans-serif';
+  ctx.fillText(num, x, y);
+  ctx.fillStyle = '#5f6773';
+  ctx.font = '600 11px -apple-system, Arial, sans-serif';
+  ctx.fillText(lbl.toUpperCase(), x, y+18);
+}
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = text.split(' ');
+  let line = '', curY = y;
+  words.forEach(w => {
+    const test = line + w + ' ';
+    if(ctx.measureText(test).width > maxWidth && line){
+      ctx.fillText(line, x, curY);
+      line = w + ' ';
+      curY += lineHeight;
+    } else {
+      line = test;
+    }
+  });
+  ctx.fillText(line, x, curY);
+}
+function drawShareCard(){
+  const canvas = document.getElementById('shareCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#12151a'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = '#2a2f39'; ctx.lineWidth = 2; ctx.strokeRect(1,1,W-2,H-2);
+
+  ctx.fillStyle = '#5f6773';
+  ctx.font = '600 18px -apple-system, Arial, sans-serif';
+  ctx.fillText('ФОКУС-ТРЕКЕР', 40, 56);
+
+  ctx.fillStyle = '#eceef1';
+  ctx.font = '700 28px -apple-system, Arial, sans-serif';
+  ctx.fillText(todayLabel(), 40, 96);
+
+  const pct = todayPct();
+  const cx = W/2, cy = 250, r = 110;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.strokeStyle = '#222731'; ctx.lineWidth = 18; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + (Math.min(pct,100)/100)*Math.PI*2);
+  ctx.strokeStyle = '#4c8dff'; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.fillStyle = '#eceef1'; ctx.textAlign = 'center';
+  ctx.font = '700 50px -apple-system, Arial, sans-serif';
+  ctx.fillText(pct + '%', cx, cy+16);
+  ctx.textAlign = 'left';
+
+  const focusBlocks = getFocusBlocks();
+  const focusDone = focusBlocks.filter(b => state.blocks[b.id]).length;
+  const streak = document.getElementById('streakNum').textContent;
+  const level = document.getElementById('levelBadge').textContent;
+  const statsY = 410;
+  drawStat(ctx, 40, statsY, focusDone+'/'+focusBlocks.length, 'фокус-блоки', '#4c8dff');
+  drawStat(ctx, 250, statsY, streak, 'стрік', '#f5a623');
+  drawStat(ctx, 440, statsY, String(state.distractions.length), 'відволікань', '#f5a623');
+
+  const mitText = (state.mit !== null && (state.tasks[state.mit]||'').trim()) ? state.tasks[state.mit] : null;
+  ctx.fillStyle = '#9aa3af';
+  ctx.font = '600 13px -apple-system, Arial, sans-serif';
+  ctx.fillText('ГОЛОВНА ЗАДАЧА ДНЯ', 40, 500);
+  ctx.fillStyle = mitText ? (state.taskChecks[state.mit] ? '#3ecf8e' : '#f0c14b') : '#5f6773';
+  ctx.font = '600 19px -apple-system, Arial, sans-serif';
+  const mitLine = mitText ? ((state.taskChecks[state.mit] ? '✓ ' : '★ ') + mitText) : '— не позначена —';
+  wrapText(ctx, mitLine, 40, 528, W-80, 26);
+
+  ctx.fillStyle = '#5f6773';
+  ctx.font = '400 13px -apple-system, Arial, sans-serif';
+  ctx.fillText(level + ' · ' + document.getElementById('xpLabel').textContent, 40, H-40);
+  return canvas;
+}
+function shareCard(){
+  const canvas = drawShareCard();
+  canvas.toBlob(async (blob) => {
+    if(!blob) return;
+    let file = null;
+    try{ file = new File([blob], 'focus-day.png', { type:'image/png' }); }catch(e){}
+    if(file && navigator.share && navigator.canShare && navigator.canShare({ files:[file] })){
+      try{ await navigator.share({ files:[file], title:'Фокус-трекер', text: buildShareSummaryText() }); return; }catch(e){}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'focus-day-' + state.date + '.png';
+    a.click();
+    URL.revokeObjectURL(url);
+  }, 'image/png');
+}
+async function shareText(){
+  const text = buildShareSummaryText();
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast('Скопійовано — встав у Telegram/Slack.');
+  }catch(e){
+    showToast('Не вдалось скопіювати автоматично — виділи текст вручну.');
+  }
+}
+
+/* ---------- cloud sync (optional Supabase backend) ---------- */
+let sb = null;
+let sbSession = null;
+let pushTimer = null;
+
+function loadCloudCfg(){ try{ const raw = localStorage.getItem(LS_CLOUD); return raw ? JSON.parse(raw) : null; }catch(e){ return null; } }
+function saveCloudCfg(cfg){ try{ localStorage.setItem(LS_CLOUD, JSON.stringify(cfg)); }catch(e){} }
+
+// Захист від вставки повного REST/Auth endpoint замість чистого Project URL
+// (у новому інтерфейсі Supabase на сторінці Data API поруч показують і base
+// URL, і /rest/v1 — легко скопіювати не той). Обрізає відомі API-шляхи та
+// кінцевий слеш, лишаючи лише https://xxxxx.supabase.co
+function sanitizeSupabaseUrl(raw){
+  let url = (raw || '').trim();
+  url = url.replace(/\/(rest|auth|storage|realtime|functions)\/v1\/?.*$/i, '');
+  url = url.replace(/\/+$/, '');
+  return url;
+}
+
+function setSyncStatus(text, cls){
+  const el = document.getElementById('syncStatus');
+  el.textContent = text;
+  el.className = 'sync-status' + (cls ? (' '+cls) : '');
+}
+function refreshCloudUI(){
+  const setupEl = document.getElementById('cloudSetup');
+  const authEl = document.getElementById('cloudAuth');
+  const signedEl = document.getElementById('cloudSignedIn');
+  if(!sb){
+    setupEl.style.display = ''; authEl.style.display = 'none'; signedEl.style.display = 'none';
+    setSyncStatus('не підключено');
+    return;
+  }
+  if(!sbSession){
+    setupEl.style.display = 'none'; authEl.style.display = ''; signedEl.style.display = 'none';
+    setSyncStatus('увійди по email', 'warn');
+    return;
+  }
+  setupEl.style.display = 'none'; authEl.style.display = 'none'; signedEl.style.display = '';
+  document.getElementById('cloudEmailLabel').textContent = sbSession.user.email || '';
+  setSyncStatus(navigator.onLine ? 'синхронізовано' : 'офлайн', navigator.onLine ? 'ok' : 'warn');
+}
+
+function initSupabase(cfg){
+  if(!cfg || !cfg.url || !cfg.anonKey) return;
+  if(typeof window.supabase === 'undefined'){ setSyncStatus('бібліотека не завантажилась — перевір інтернет', 'warn'); return; }
+  try{
+    sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+  }catch(e){ setSyncStatus('не вдалося підключитись — перевір URL і ключ', 'warn'); return; }
+  sb.auth.getSession().then(({data}) => {
+    sbSession = data && data.session ? data.session : null;
+    refreshCloudUI();
+    if(sbSession) pullAndMerge();
+  });
+  sb.auth.onAuthStateChange((_event, session) => {
+    sbSession = session;
+    refreshCloudUI();
+    if(session) pullAndMerge();
+  });
+}
+
+function schedulePush(){
+  if(!sb || !sbSession) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(doPush, 1200);
+}
+async function doPush(){
+  if(!sb || !sbSession || !navigator.onLine || !state) return;
+  const uid = sbSession.user.id;
+  try{
+    await sb.from('focus_days').upsert({
+      user_id: uid, date: state.date,
+      tasks: state.tasks, task_checks: state.taskChecks, blocks: state.blocks,
+      distractions: state.distractions, notes: state.notes, celebrated: state.celebrated,
+      pct: todayPct(),
+      focus_done: getFocusBlocks().filter(b => state.blocks[b.id]).length,
+      focus_total: getFocusBlocks().length,
+      tasks_done: state.taskChecks.filter(Boolean).length,
+      distraction_tags: distractionTagCounts(state.distractions),
+      mit_index: (state.mit === null || state.mit === undefined) ? null : state.mit,
+      mit_done: state.mit !== null && state.mit !== undefined ? !!state.taskChecks[state.mit] : false,
+      distraction_count: state.distractions.length,
+      session_minutes: state.sessionMinutes || 0,
+      updated_at: new Date(state.updatedAt).toISOString(),
+    }, { onConflict: 'user_id,date' });
+    await sb.from('focus_meta').upsert({
+      user_id: uid, xp: meta.xp, best_streak: meta.bestStreak, streak_freezes: meta.freezes,
+      schedule: meta.schedule || [], flags: meta.flags || {}, mit_best_streak: meta.mitBestStreak || 0,
+      matrix: meta.matrix || emptyMatrix(),
+      updated_at: new Date(meta.updatedAt).toISOString(),
+    }, { onConflict: 'user_id' });
+    setSyncStatus('синхронізовано щойно', 'ok');
+  }catch(e){
+    setSyncStatus('помилка синхронізації', 'warn');
+  }
+}
+async function pullAndMerge(){
+  if(!sb || !sbSession) return;
+  const uid = sbSession.user.id;
+  setSyncStatus('синхронізація…');
+  try{
+    const [{data: metaRow}, {data: dayRows}] = await Promise.all([
+      sb.from('focus_meta').select('*').eq('user_id', uid).maybeSingle(),
+      sb.from('focus_days').select('*').eq('user_id', uid).order('date', {ascending:false}).limit(400),
+    ]);
+
+    if(metaRow){
+      const remoteUpdated = new Date(metaRow.updated_at).getTime();
+      if(!meta.updatedAt || remoteUpdated > meta.updatedAt){
+        meta = {
+          xp: metaRow.xp, bestStreak: metaRow.best_streak, freezes: metaRow.streak_freezes,
+          schedule: (metaRow.schedule && metaRow.schedule.length) ? metaRow.schedule : null,
+          flags: metaRow.flags || {}, mitBestStreak: metaRow.mit_best_streak || 0,
+          matrix: (metaRow.matrix && Object.keys(metaRow.matrix).length) ? metaRow.matrix : emptyMatrix(),
+          updatedAt: remoteUpdated,
+        };
+        try{ localStorage.setItem(LS_META, JSON.stringify(meta)); }catch(e){}
+      }
+    }
+
+    if(dayRows && dayRows.length){
+      const hist = loadHistory();
+      const histMap = {};
+      hist.forEach(h => histMap[h.date] = h);
+      let todayFromRemote = null;
+
+      dayRows.forEach(row => {
+        const remoteUpdated = new Date(row.updated_at).getTime();
+        if(row.date === state.date){
+          if(remoteUpdated > (state.updatedAt||0)) todayFromRemote = row;
+          return;
+        }
+        const local = histMap[row.date];
+        if(!local || remoteUpdated > (local.updatedAt||0)){
+          histMap[row.date] = {
+            date: row.date, pct: row.pct,
+            focusDone: row.focus_done, focusTotal: row.focus_total, tasksDone: row.tasks_done,
+            distractionTags: row.distraction_tags || {},
+            distractionCount: row.distraction_count || 0,
+            mitDone: !!row.mit_done,
+            sessionMinutes: row.session_minutes || 0,
+            frozen: local ? !!local.frozen : false,
+            updatedAt: remoteUpdated,
+          };
+        }
+      });
+
+      const mergedHist = Object.keys(histMap).map(d => histMap[d]).sort((a,b) => a.date < b.date ? -1 : 1);
+      saveHistory(mergedHist);
+
+      if(todayFromRemote){
+        state = {
+          date: state.date,
+          tasks: todayFromRemote.tasks, taskChecks: todayFromRemote.task_checks,
+          mit: (todayFromRemote.mit_index === null || todayFromRemote.mit_index === undefined) ? null : todayFromRemote.mit_index,
+          blocks: todayFromRemote.blocks, distractions: todayFromRemote.distractions,
+          notes: todayFromRemote.notes, celebrated: todayFromRemote.celebrated,
+          sessionMinutes: todayFromRemote.session_minutes || 0,
+          updatedAt: new Date(todayFromRemote.updated_at).getTime(),
+        };
+        try{ localStorage.setItem(LS_DAY, JSON.stringify(state)); }catch(e){}
+      }
+    }
+
+    document.getElementById('notes').value = state.notes || '';
+    renderLevel();
+    renderBlocks();
+    renderTasks();
+    renderDistractions();
+    renderMatrix();
+    renderAll();
+    setSyncStatus('синхронізовано щойно', 'ok');
+  }catch(e){
+    setSyncStatus('помилка при синхронізації', 'warn');
+  }
+}
+
+/* ---------- PWA: service worker + install prompt ---------- */
+if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('installBtn');
+  if(btn) btn.style.display = '';
+});
+
+/* ---------- init ---------- */
+function init(){
+  state = loadDay();
+
+  document.getElementById('dateLabel').textContent = todayLabel();
+  document.getElementById('notes').value = state.notes || '';
+
+  renderLevel();
+  renderBlocks();
+  renderTasks();
+  renderDistractionTags();
+  renderDistractions();
+  renderPresets();
+  renderTimer();
+  renderNotifStatus();
+  renderMatrix();
+  renderAll();
+
+  document.body.classList.toggle('focus-mode', !!settings.focusMode);
+  const fmBtn = document.getElementById('focusModeBtn');
+  fmBtn.classList.toggle('on', !!settings.focusMode);
+  const sndBtn = document.getElementById('soundToggleBtn');
+  sndBtn.classList.toggle('on', settings.sound !== false);
+  sndBtn.textContent = (settings.sound !== false ? '🔊' : '🔇') + ' звук';
+
+  setInterval(renderBlocks, 60000);
+
+  for(let i=0;i<3;i++){
+    document.getElementById('task'+i).addEventListener('input', e => {
+      state.tasks[i] = e.target.value;
+      saveDay(state);
+      renderMitLine();
+    });
+    document.getElementById('tchk'+i).addEventListener('change', e => {
+      const checked = e.target.checked;
+      state.taskChecks[i] = checked;
+      const isMit = state.mit === i;
+      let delta = checked ? XP.task : -XP.task;
+      if(isMit) delta += checked ? XP.mitBonus : -XP.mitBonus;
+      addXP(delta);
+      if(isMit && checked && currentMinutes() < 12*60 && !(meta.flags && meta.flags.earlyBird)){
+        saveMeta({ flags: Object.assign({}, meta.flags, { earlyBird: true }) });
+      }
+      saveDay(state);
+      renderAll();
+    });
+  }
+
+  MATRIX_QUADS.forEach(quad => {
+    const input = document.getElementById('matrixInput-' + quad);
+    input.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){
+        addMatrixTask(quad, input.value);
+        input.value = '';
+      }
+    });
+    document.getElementById('matrixClear-' + quad).addEventListener('click', () => clearDoneMatrixTasks(quad));
+  });
+
+  document.querySelectorAll('.mit-star').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = +btn.dataset.mit;
+      state.mit = (state.mit === idx) ? null : idx;
+      saveDay(state);
+      renderTasks();
+      renderAll();
+    });
+  });
+
+  document.getElementById('notes').addEventListener('input', e => {
+    state.notes = e.target.value;
+    saveDay(state);
+  });
+
+  document.getElementById('timerStart').addEventListener('click', () => {
+    if(timerInterval) pauseTimer(); else startTimer();
+  });
+  document.getElementById('timerReset').addEventListener('click', resetSession);
+
+  document.getElementById('focusModeBtn').addEventListener('click', () => {
+    settings.focusMode = !settings.focusMode;
+    saveSettings();
+    document.body.classList.toggle('focus-mode', settings.focusMode);
+    document.getElementById('focusModeBtn').classList.toggle('on', settings.focusMode);
+  });
+  document.getElementById('soundToggleBtn').addEventListener('click', () => {
+    settings.sound = settings.sound === false ? true : false;
+    saveSettings();
+    const b = document.getElementById('soundToggleBtn');
+    b.classList.toggle('on', settings.sound !== false);
+    b.textContent = (settings.sound !== false ? '🔊' : '🔇') + ' звук';
+    if(settings.sound) beep([880]);
+  });
+
+  document.getElementById('shareCardBtn').addEventListener('click', shareCard);
+  document.getElementById('shareTextBtn').addEventListener('click', shareText);
+
+  document.getElementById('notifBtn').addEventListener('click', () => {
+    if('Notification' in window && Notification.permission === 'default'){
+      Notification.requestPermission().then(renderNotifStatus);
+    } else {
+      renderNotifStatus();
+    }
+  });
+
+  document.getElementById('scheduleEditToggle').addEventListener('click', () => toggleScheduleEdit());
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    state = emptyDay(todayStr());
+    saveDay(state);
+    renderBlocks();
+    renderTasks();
+    renderDistractions();
+    document.getElementById('notes').value = '';
+    renderAll();
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', exportData);
+  document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+  document.getElementById('importFile').addEventListener('change', e => {
+    if(e.target.files[0]) importData(e.target.files[0]);
+  });
+
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    if(!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.getElementById('installBtn').style.display = 'none';
+  });
+
+  document.getElementById('cloudConnectBtn').addEventListener('click', () => {
+    const url = sanitizeSupabaseUrl(document.getElementById('cloudUrl').value);
+    const key = document.getElementById('cloudKey').value.trim();
+    if(!url || !key){ setSyncStatus('заповни URL і ключ', 'warn'); return; }
+    document.getElementById('cloudUrl').value = url;
+    saveCloudCfg({ url, anonKey: key });
+    initSupabase({ url, anonKey: key });
+  });
+  document.getElementById('cloudSendLinkBtn').addEventListener('click', async () => {
+    const email = document.getElementById('cloudEmail').value.trim();
+    if(!email || !sb) return;
+    setSyncStatus('надсилаємо посилання…');
+    try{
+      await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+      setSyncStatus('перевір пошту — перейди по посиланню', 'ok');
+    }catch(e){ setSyncStatus('не вдалося надіслати — спробуй ще раз', 'warn'); }
+  });
+  document.getElementById('cloudSignOutBtn').addEventListener('click', async () => {
+    if(sb) await sb.auth.signOut();
+    sbSession = null;
+    refreshCloudUI();
+  });
+
+  window.addEventListener('online', () => { refreshCloudUI(); if(sb && sbSession) doPush(); });
+  window.addEventListener('offline', refreshCloudUI);
+  window.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'hidden' && pushTimer){ clearTimeout(pushTimer); doPush(); }
+  });
+
+  const cloudCfg = loadCloudCfg();
+  if(cloudCfg){
+    const cleanUrl = sanitizeSupabaseUrl(cloudCfg.url);
+    if(cleanUrl !== cloudCfg.url){ cloudCfg.url = cleanUrl; saveCloudCfg(cloudCfg); }
+    document.getElementById('cloudUrl').value = cloudCfg.url || '';
+    document.getElementById('cloudKey').value = cloudCfg.anonKey || '';
+    initSupabase(cloudCfg);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
