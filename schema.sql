@@ -10,13 +10,26 @@ create table if not exists focus_days (
   distractions jsonb not null default '[]',
   notes text not null default '',
   celebrated boolean not null default false,
+  pct integer not null default 0,
   focus_done integer not null default 0,
   focus_total integer not null default 0,
   tasks_done integer not null default 0,
   distraction_tags jsonb not null default '{}',
+  mit_index integer,
+  mit_done boolean not null default false,
+  distraction_count integer not null default 0,
+  session_minutes integer not null default 0,
   updated_at timestamptz not null default now(),
   primary key (user_id, date)
 );
+
+-- Безпечно виконати повторно на вже існуючій таблиці (наприклад, після
+-- оновлення трекера) — додає лише ті колонки, яких ще немає, дані не чіпає.
+alter table focus_days add column if not exists pct integer not null default 0;
+alter table focus_days add column if not exists mit_index integer;
+alter table focus_days add column if not exists mit_done boolean not null default false;
+alter table focus_days add column if not exists distraction_count integer not null default 0;
+alter table focus_days add column if not exists session_minutes integer not null default 0;
 
 alter table focus_days enable row level security;
 
@@ -32,8 +45,15 @@ create table if not exists focus_meta (
   best_streak integer not null default 0,
   streak_freezes integer not null default 1,
   schedule jsonb not null default '[]',
+  flags jsonb not null default '{}',
+  mit_best_streak integer not null default 0,
+  matrix jsonb not null default '{"do":[],"plan":[],"delegate":[],"drop":[]}',
   updated_at timestamptz not null default now()
 );
+
+alter table focus_meta add column if not exists flags jsonb not null default '{}';
+alter table focus_meta add column if not exists mit_best_streak integer not null default 0;
+alter table focus_meta add column if not exists matrix jsonb not null default '{"do":[],"plan":[],"delegate":[],"drop":[]}';
 
 alter table focus_meta enable row level security;
 
