@@ -333,6 +333,11 @@
       <span class="tip" id="notifStatus"></span>
       <button class="btn small" id="notifBtn">🔔 дозволити нагадування</button>
     </div>
+    <div class="footer-row" style="margin-top:6px;">
+      <span class="tip" id="pushStatus"></span>
+      <button class="btn small" id="pushBtn">📲 push на телефон</button>
+    </div>
+    <p class="tip" style="margin-top:6px;" id="pushHint">«Нагадування» вище працюють, лише поки застосунок відкритий. «Push на телефон» приходять і коли застосунок закритий — для цього треба увійти через «Синхронізація між пристроями» нижче (email).</p>
   </div>
 
   <div class="card tasks">
@@ -416,8 +421,8 @@
     <p class="card-title">Синхронізація між пристроями <span class="sync-status" id="syncStatus">не підключено</span></p>
     <div id="cloudSetup">
       <div class="cloud-row">
-        <input type="text" class="field" id="cloudUrl" placeholder="Supabase Project URL">
-        <input type="text" class="field" id="cloudKey" placeholder="Supabase anon public key">
+        <input type="text" class="field" id="cloudUrl" placeholder="Supabase Project URL" value="https://etmuhwmyeycbjoriawae.supabase.co">
+        <input type="text" class="field" id="cloudKey" placeholder="Supabase anon public key" value="sb_publishable_i9Rd94FgN6zOSxLH1lAUKQ_o-faTNf2">
       </div>
       <button class="btn primary" id="cloudConnectBtn">підключити</button>
     </div>
@@ -431,7 +436,7 @@
       <span class="cloud-email" id="cloudEmailLabel"></span>
       <button class="btn" id="cloudSignOutBtn">вийти</button>
     </div>
-    <p class="tip" style="margin-top:10px;">Безкоштовний Supabase-проєкт займає ~10 хв — покрокова інструкція і schema.sql лежать в README.md поруч із цим файлом. Без підключення трекер і далі повністю працює локально в браузері.</p>
+    <p class="tip" style="margin-top:10px;">Хмара вже підключена — просто введи email і отримай посилання для входу. Дані різних людей ізольовані (Row Level Security), кожен бачить лише своє. Хочеш власний Supabase-проєкт замість спільного — заміни URL і ключ вище на свої (інструкція в README.md).</p>
   </div>
 
   <div class="footer-row">
@@ -466,17 +471,23 @@
 <script>
 /* ---------- schedule ---------- */
 const DEFAULT_BLOCKS = [
-  {id:'b0', time:'09:00–09:15', start:9*60, end:9*60+15, label:'Старт: кава, план дня', kind:'rest'},
-  {id:'b1', time:'09:15–10:00', start:9*60+15, end:10*60, label:'Фокус-блок 1', kind:'focus'},
-  {id:'b2', time:'10:00–10:10', start:10*60, end:10*60+10, label:'Перерва', kind:'rest'},
-  {id:'b3', time:'10:10–10:55', start:10*60+10, end:10*60+55, label:'Фокус-блок 2', kind:'focus'},
-  {id:'b4', time:'10:55–11:10', start:10*60+55, end:11*60+10, label:'Перерва', kind:'rest'},
-  {id:'b5', time:'11:10–12:30', start:11*60+10, end:12*60+30, label:'Моніторинг кампаній', kind:'focus'},
-  {id:'b6', time:'12:30–13:30', start:12*60+30, end:13*60+30, label:'Обід', kind:'rest'},
-  {id:'b7', time:'13:30–15:00', start:13*60+30, end:15*60, label:'Фокус-блок 3', kind:'focus'},
-  {id:'b8', time:'15:00–15:15', start:15*60, end:15*60+15, label:'Перерва', kind:'rest'},
-  {id:'b9', time:'15:15–17:00', start:15*60+15, end:17*60, label:'Рутина і моніторинг', kind:'focus'},
-  {id:'b10', time:'17:00–17:15', start:17*60, end:17*60+15, label:'Підсумок дня', kind:'rest'},
+  {id:'b0', time:'09:00–09:30', start:9*60, end:9*60+30, label:'Проснувся: аналіз крео, заповнення таблиць', kind:'focus'},
+  {id:'b1', time:'09:30–10:00', start:9*60+30, end:10*60, label:'Зідзвон', kind:'focus'},
+  {id:'b2', time:'10:00–10:45', start:10*60, end:10*60+45, label:'Пошук товарів', kind:'focus'},
+  {id:'b3', time:'10:45–11:15', start:10*60+45, end:11*60+15, label:'Запит на закуп товарів', kind:'focus'},
+  {id:'b4', time:'11:15–11:25', start:11*60+15, end:11*60+25, label:'Перерва', kind:'rest'},
+  {id:'b5', time:'11:25–12:25', start:11*60+25, end:12*60+25, label:'Створення статики', kind:'focus'},
+  {id:'b6', time:'12:25–13:25', start:12*60+25, end:13*60+25, label:'Створення сайтів', kind:'focus'},
+  {id:'b7', time:'13:25–14:25', start:13*60+25, end:14*60+25, label:'Обід', kind:'rest'},
+  {id:'b8', time:'14:25–15:40', start:14*60+25, end:15*60+40, label:'Створення відео', kind:'focus'},
+  {id:'b9', time:'15:40–16:40', start:15*60+40, end:16*60+40, label:'Створення кампаній', kind:'focus'},
+  {id:'b10', time:'16:40–16:50', start:16*60+40, end:16*60+50, label:'Перерва', kind:'rest'},
+  {id:'b11', time:'16:50–17:20', start:16*60+50, end:17*60+20, label:'Запуск', kind:'focus'},
+  {id:'b12', time:'17:20–17:50', start:17*60+20, end:17*60+50, label:'Подача на бюджет', kind:'focus'},
+  {id:'b13', time:'17:50–18:20', start:17*60+50, end:18*60+20, label:'Подача на скрипт', kind:'focus'},
+  {id:'b14', time:'18:20–18:50', start:18*60+20, end:18*60+50, label:'Прогрів', kind:'focus'},
+  {id:'b15', time:'18:50–19:20', start:18*60+50, end:19*60+20, label:'Створення фанки', kind:'focus'},
+  {id:'b16', time:'19:20–19:30', start:19*60+20, end:19*60+30, label:'Підсумок дня', kind:'rest'},
 ];
 function getSchedule(){ return (meta.schedule && meta.schedule.length) ? meta.schedule : DEFAULT_BLOCKS; }
 function getFocusBlocks(){ return getSchedule().filter(b => b.kind === 'focus'); }
@@ -1333,6 +1344,82 @@ function maybeNotifyBlockStart(now){
   lastCheckedMinute = now;
 }
 
+/* ---------- phone push notifications (Web Push, works when app is closed) ---------- */
+// Public VAPID key — safe to expose client-side (it's the whole point of it).
+const VAPID_PUBLIC_KEY = 'BEs0gyIWzFwU63AbaVk3BRh6VhaZdc3yzRcv8CAXmbjbopfp480pRWj0uHjN6wkwT-jfko8XsVVG1KdyRdMPYao';
+
+function urlBase64ToUint8Array(base64String){
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for(let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function renderPushStatus(text, cls){
+  const el = document.getElementById('pushStatus');
+  if(!el) return;
+  if(text !== undefined){ el.textContent = text; return; }
+  if(!('serviceWorker' in navigator) || !('PushManager' in window)){
+    el.textContent = 'Push не підтримується цим браузером.'; return;
+  }
+  if(!sbSession){ el.textContent = 'Спершу увійди нижче (email), щоб push знав, кому надсилати.'; return; }
+  navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => {
+    el.textContent = sub ? 'Push на телефон увімкнено.' : 'Push вимкнено — постав нагадування про блоки розкладу.';
+  }).catch(() => { el.textContent = ''; });
+}
+
+async function savePushSubscription(sub){
+  if(!sb || !sbSession) return;
+  const json = sub.toJSON();
+  try{
+    await sb.from('push_subscriptions').upsert({
+      user_id: sbSession.user.id,
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+    }, { onConflict: 'user_id,endpoint' });
+  }catch(e){}
+}
+
+async function removePushSubscription(endpoint){
+  if(!sb || !sbSession) return;
+  try{ await sb.from('push_subscriptions').delete().eq('user_id', sbSession.user.id).eq('endpoint', endpoint); }catch(e){}
+}
+
+async function enablePhonePush(){
+  if(!('serviceWorker' in navigator) || !('PushManager' in window)){
+    renderPushStatus('Push не підтримується цим браузером.'); return;
+  }
+  if(!sbSession){
+    renderPushStatus('Спершу увійди нижче (email) — push прив\'язаний до акаунта.'); return;
+  }
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ renderPushStatus('Дозвіл на сповіщення не надано.'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub){
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    await savePushSubscription(sub);
+    renderPushStatus('Push на телефон увімкнено — прийде за 1 хв до/на початок блоку.');
+  }catch(e){ renderPushStatus('Не вдалося увімкнути push — спробуй ще раз.'); }
+}
+
+async function disablePhonePush(){
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if(sub){ await removePushSubscription(sub.endpoint); await sub.unsubscribe(); }
+  }catch(e){}
+  renderPushStatus('Push на телефон вимкнено.');
+}
+
 /* ---------- focus session: presets + timer + growing plant ---------- */
 const SESSION_PRESETS = [5, 15, 25, 45];
 let sessionTotalMinutes = 5;
@@ -1591,6 +1678,8 @@ async function shareText(){
 }
 
 /* ---------- cloud sync (optional Supabase backend) ---------- */
+const DEFAULT_CLOUD_URL = 'https://etmuhwmyeycbjoriawae.supabase.co';
+const DEFAULT_CLOUD_KEY = 'sb_publishable_i9Rd94FgN6zOSxLH1lAUKQ_o-faTNf2';
 let sb = null;
 let sbSession = null;
 let pushTimer = null;
@@ -1620,6 +1709,7 @@ function refreshCloudUI(){
   setupEl.style.display = 'none'; authEl.style.display = 'none'; signedEl.style.display = '';
   document.getElementById('cloudEmailLabel').textContent = sbSession.user.email || '';
   setSyncStatus(navigator.onLine ? 'синхронізовано' : 'офлайн', navigator.onLine ? 'ok' : 'warn');
+  renderPushStatus();
 }
 
 function initSupabase(cfg){
@@ -1899,6 +1989,14 @@ function init(){
     document.getElementById('installBtn').style.display = 'none';
   });
 
+  document.getElementById('pushBtn').addEventListener('click', async () => {
+    if(!('serviceWorker' in navigator) || !('PushManager' in window)){ renderPushStatus('Push не підтримується цим браузером.'); return; }
+    const reg = await navigator.serviceWorker.ready.catch(() => null);
+    const existing = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    if(existing) await disablePhonePush(); else await enablePhonePush();
+  });
+  renderPushStatus();
+
   document.getElementById('cloudConnectBtn').addEventListener('click', () => {
     const url = document.getElementById('cloudUrl').value.trim();
     const key = document.getElementById('cloudKey').value.trim();
@@ -1927,12 +2025,10 @@ function init(){
     if(document.visibilityState === 'hidden' && pushTimer){ clearTimeout(pushTimer); doPush(); }
   });
 
-  const cloudCfg = loadCloudCfg();
-  if(cloudCfg){
-    document.getElementById('cloudUrl').value = cloudCfg.url || '';
-    document.getElementById('cloudKey').value = cloudCfg.anonKey || '';
-    initSupabase(cloudCfg);
-  }
+  const cloudCfg = loadCloudCfg() || { url: DEFAULT_CLOUD_URL, anonKey: DEFAULT_CLOUD_KEY };
+  document.getElementById('cloudUrl').value = cloudCfg.url || '';
+  document.getElementById('cloudKey').value = cloudCfg.anonKey || '';
+  initSupabase(cloudCfg);
 }
 
 init();

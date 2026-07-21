@@ -1,4 +1,4 @@
-const CACHE = 'focus-tracker-v3';
+const CACHE = 'focus-tracker-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -32,6 +32,34 @@ self.addEventListener('fetch', (e) => {
           return res;
         })
         .catch(() => caches.match('./index.html'));
+    })
+  );
+});
+
+// Phone push notifications for schedule blocks (sent by a Supabase Edge
+// Function on a cron schedule — see supabase/functions/push-scheduler).
+self.addEventListener('push', (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; }
+  catch (err) { data = { title: 'Фокус-трекер', body: e.data ? e.data.text() : '' }; }
+
+  const title = data.title || 'Фокус-трекер';
+  const options = {
+    body: data.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: data.tag || 'focus-tracker-block',
+    renotify: true,
+  };
+  e.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if ('focus' in c) return c.focus(); }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });

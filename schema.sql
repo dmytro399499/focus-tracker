@@ -65,3 +65,54 @@ create policy "users manage their own meta" on focus_meta
 
 -- Індекс для швидкого підвантаження історії (теплова карта / стріки).
 create index if not exists focus_days_user_date_idx on focus_days (user_id, date desc);
+
+-- Web Push підписки (телефон/браузер), використовуються для push-нагадувань
+-- про блоки розкладу, навіть коли застосунок закритий.
+create table if not exists push_subscriptions (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, endpoint)
+);
+
+alter table push_subscriptions enable row level security;
+
+drop policy if exists "users manage their own push subs" on push_subscriptions;
+create policy "users manage their own push subs" on push_subscriptions
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Щохвилинний "тік": пінгує Edge Function push-scheduler, яка сама
+-- дивиться, чий блок розкладу починається саме зараз, і шле push тим,
+-- хто підписаний. Потребує:
+--   1) увімкнених розширень pg_cron і pg_net (Database → Extensions);
+--   2) задеплоєної функції push-scheduler (supabase/functions/push-scheduler);
+--   3) секретів функції VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT
+--      (Edge Functions → push-scheduler → Secrets) — приватний VAPID-ключ
+--      НІКОЛИ не кладеться сюди, в SQL, чи в репозиторій;
+--   4) вимкненого "Enforce JWT verification" на самій функції, бо її
+--      викликає cron, а не залогінений юзер.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+do $$
+begin
+  if exists (select 1 from cron.job where jobname = 'focus-tracker-push-tick') then
+    perform cron.unschedule('focus-tracker-push-tick');
+  end if;
+end $$;
+
+select cron.schedule(
+  'focus-tracker-push-tick',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://etmuhwmyeycbjoriawae.supabase.co/functions/v1/push-scheduler',
+    headers := '{"Content-Type": "application/json", "Authorization": "Bearer sb_publishable_i9Rd94FgN6zOSxLH1lAUKQ_o-faTNf2"}'::jsonb,
+    body := '{}'::jsonb
+  );
+  $$
+);
